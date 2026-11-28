@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\InventoryMovement;
+use App\Models\MangroveSpecies;
 use App\Models\SeedlingInventory;
+use App\Services\MangroveInventoryMatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +21,8 @@ class SeedlingInventoryController extends Controller
             ->get(['id', 'restoration_site_id', 'species_name', 'beginning_stock', 'quantity_received', 'quantity_planted', 'quantity_damaged']);
 
         $siteId = $request->integer('restoration_site_id');
+        $species = MangroveSpecies::active()->get(['id', 'scientific_name', 'local_name']);
+        $matcher = app(MangroveInventoryMatcher::class);
         $availability = $entries
             ->filter(fn ($entry) => trim((string) $entry->species_name) !== '')
             ->groupBy(fn ($entry) => trim((string) $entry->species_name))
@@ -36,6 +40,11 @@ class SeedlingInventoryController extends Controller
                     (int) ($entry->movements_sum_quantity
                         ?? ($entry->beginning_stock + $entry->quantity_received - $entry->quantity_planted - $entry->quantity_damaged)),
                 ) : 0),
+                'mangrove_species_ids' => $species
+                    ->filter(fn (MangroveSpecies $item) => $matcher->matches($speciesName, $item))
+                    ->pluck('id')
+                    ->values()
+                    ->all(),
             ])
             ->values();
 

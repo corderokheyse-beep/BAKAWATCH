@@ -7,6 +7,7 @@ import api from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
 import { fetchSites, fetchSpecies } from '@/lib/mangrove-api'
+import { getDisplayedMangroveSites } from '@/lib/mangrove-sites'
 import type { RestorationSite, MangroveSpecies, SeedlingAvailability } from '@/lib/types'
 import {
   TreePine, Building2, User, Mail, Phone, Calendar,
@@ -72,7 +73,9 @@ export default function EventRequestPage() {
   useEffect(() => {
     const today = new Date()
     setMinDate(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`)
-    fetchSites().then(setSites).catch(() => {})
+    fetchSites()
+      .then(allSites => setSites(getDisplayedMangroveSites(allSites.filter(site => site.status === 'active'))))
+      .catch(() => toast.error('Could not load the active restoration sites.'))
     fetchSpecies().then(setSpecies).catch(() => {})
     const requestedEditId = Number(new URLSearchParams(window.location.search).get('edit'))
     if (requestedEditId) {
@@ -117,19 +120,44 @@ export default function EventRequestPage() {
   const set = (field: keyof FormData) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm(f => ({ ...f, [field]: e.target.value }))
 
-  const availableForSpecies = (item: MangroveSpecies) => {
+  const inventoryEntriesForSpecies = (item: MangroveSpecies) => {
+    const normalize = (name: string) => name.trim().toLowerCase()
+      .replace(/\b(?:bakauan|bakhaw)\b/g, 'bakaw')
+      .replace(/[^a-z0-9]/g, '')
     const speciesNames = new Set(
-      [item.scientific_name, item.local_name]
+      [item.scientific_name, item.local_name, ...(item.local_name?.split(/[\/,;|]+/) ?? [])]
         .filter((name): name is string => Boolean(name?.trim()))
-        .map(name => name.trim().toLowerCase()),
+        .map(normalize),
     )
-    const matches = seedlingAvailability.filter(
-      entry => speciesNames.has(entry.species_name.trim().toLowerCase()),
-    )
-    return matches.reduce((total, entry) => total + Math.max(
+
+    return seedlingAvailability.filter(entry => (
+      entry.mangrove_species_ids !== undefined
+        ? entry.mangrove_species_ids.includes(item.id)
+        : [entry.species_name, ...(entry.species_name.split(/[\/,;|]+/))]
+          .some(name => speciesNames.has(normalize(name)))
+    ))
+  }
+
+  const stockForSpecies = (item: MangroveSpecies) =>
+    inventoryEntriesForSpecies(item).reduce((total, entry) => total + Math.max(
       0,
       Number(form.preferred_restoration_site_id ? entry.eligible_remaining : entry.total_remaining) || 0,
     ), 0)
+
+  const availableForSpecies = (item: MangroveSpecies) => {
+    const itemEntries = inventoryEntriesForSpecies(item)
+    const sharedSpeciesIds = new Set(itemEntries.flatMap(entry => entry.mangrove_species_ids ?? []))
+    const sharedInventoryNames = new Set(itemEntries.map(entry => entry.species_name))
+    const allocatedByOtherSpecies = form.target_species.reduce((total, id) => {
+      if (id === item.id) return total
+      const other = species.find(candidate => candidate.id === id)
+      if (!other) return total
+      const sharesInventory = sharedSpeciesIds.has(id)
+        || inventoryEntriesForSpecies(other).some(entry => sharedInventoryNames.has(entry.species_name))
+      return total + (sharesInventory ? Number.parseInt(form.seedling_quantities[id] ?? '0', 10) || 0 : 0)
+    }, 0)
+
+    return Math.max(0, stockForSpecies(item) - allocatedByOtherSpecies)
   }
 
   const selectedSpecies = species.filter(item => form.target_species.includes(item.id))
@@ -138,7 +166,12 @@ export default function EventRequestPage() {
     0,
   )
   const availableSeedlings = selectedSpecies.length
-    ? selectedSpecies.reduce((total, item) => total + availableForSpecies(item), 0)
+    ? seedlingAvailability
+      .filter(entry => selectedSpecies.some(item => inventoryEntriesForSpecies(item).includes(entry)))
+      .reduce((total, entry) => total + Math.max(
+        0,
+        Number(form.preferred_restoration_site_id ? entry.eligible_remaining : entry.total_remaining) || 0,
+      ), 0)
     : totalSeedlingsAvailable
   const requestedSeedlings = Object.values(form.seedling_quantities).reduce(
     (total, quantity) => total + (Number.parseInt(quantity, 10) || 0),
@@ -168,7 +201,7 @@ export default function EventRequestPage() {
       for (const id of current.target_species) {
         const item = species.find(s => s.id === id)
         if (!item) continue
-        const available = availableForSpecies(item)
+        const available = stockForSpecies(item)
         if (available > 0) {
           nextTargetSpecies.push(id)
           const rawQuantity = current.seedling_quantities[id] ?? ''
@@ -197,7 +230,7 @@ export default function EventRequestPage() {
     const errs: Record<string, string> = {}
     if (!form.organization_name.trim()) errs.organization_name = 'Organization name is required.'
     if (!form.contact_person.trim())    errs.contact_person    = 'Contact person is required.'
-    if (!form.contact_address.trim()) errs.contact_address = 'Address is required.'
+    if (!sites.some(site => site.name === form.contact_address)) errs.contact_address = 'Choose an active restoration site for the address.'
     if (!form.contact_phone.trim()) errs.contact_phone = 'Mobile number is required.'
     if (!form.contact_email.trim())     errs.contact_email     = 'Email is required.'
     else if (!/\S+@\S+\.\S+/.test(form.contact_email)) errs.contact_email = 'Enter a valid email.'
@@ -216,7 +249,8 @@ export default function EventRequestPage() {
         errs.seedlings_requested = `${item.local_name || item.scientific_name} has only ${availableForSpecies(item).toLocaleString()} seedlings available for this site.`
       }
     }
-    if (!form.preferred_restoration_site_id) errs.preferred_restoration_site_id = 'Choose a restoration site.'
+    if (!sites.some(site => String(site.id) === form.preferred_restoration_site_id))
+      errs.preferred_restoration_site_id = 'Choose one of the active restoration sites.'
     if (!form.target_species.length) errs.target_species = 'Choose at least one target species.'
     setErrors(errs)
     return Object.keys(errs).length === 0
@@ -352,7 +386,18 @@ export default function EventRequestPage() {
             </div>
 
             <div><label className="label">Request Date</label><input className="input bg-gray-50" value={minDate} readOnly /></div>
-            <div><label className="label">Address *</label><input className={cn('input', errors.contact_address && 'border-red-400')} placeholder="Barangay, municipality, province" value={form.contact_address} onChange={set('contact_address')} />{errors.contact_address && <p className="mt-1 text-xs text-red-500">{errors.contact_address}</p>}</div>
+            <div>
+              <label className="label">Address *</label>
+              <select
+                className={cn('input', errors.contact_address && 'border-red-400')}
+                value={sites.some(site => site.name === form.contact_address) ? form.contact_address : ''}
+                onChange={e => setForm(current => ({ ...current, contact_address: e.target.value }))}
+              >
+                <option value="">Select an active site</option>
+                {sites.map(site => <option key={site.id} value={site.name}>{site.name} · {site.barangay}</option>)}
+              </select>
+              {errors.contact_address && <p className="mt-1 text-xs text-red-500">{errors.contact_address}</p>}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -434,7 +479,7 @@ export default function EventRequestPage() {
 
             <div>
               <label className="label">Preferred Restoration Site *</label>
-              <select className={cn('input', errors.preferred_restoration_site_id && 'border-red-400')} value={form.preferred_restoration_site_id} onChange={e => { const selected = sites.find(site => String(site.id) === e.target.value); setForm(f => ({ ...f, preferred_restoration_site_id: e.target.value, preferred_location: selected?.name ?? f.preferred_location })) }}>
+              <select className={cn('input', errors.preferred_restoration_site_id && 'border-red-400')} value={sites.some(site => String(site.id) === form.preferred_restoration_site_id) ? form.preferred_restoration_site_id : ''} onChange={e => { const selected = sites.find(site => String(site.id) === e.target.value); setForm(f => ({ ...f, preferred_restoration_site_id: e.target.value, preferred_location: selected?.name ?? f.preferred_location })) }}>
                 <option value="">Select a site</option>{sites.map(site => <option key={site.id} value={site.id}>{site.name}{site.barangay ? ` · ${site.barangay}` : ''}</option>)}
               </select>{errors.preferred_restoration_site_id && <p className="mt-1 text-xs text-red-500">{errors.preferred_restoration_site_id}</p>}
             </div>

@@ -17,6 +17,7 @@ use App\Notifications\EventRequestReviewedNotification;
 use App\Notifications\EventRequestStatusNotification;
 use App\Notifications\NewPlantingEventNotification;
 use App\Services\EventSeedlingDispatchService;
+use App\Services\MangroveInventoryMatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,10 @@ use Illuminate\Validation\ValidationException;
 
 class PlantationEventRequestController extends Controller
 {
+    public function __construct(private MangroveInventoryMatcher $inventoryMatcher)
+    {
+    }
+
     /** Public — anyone can submit a plantation event request. */
     public function store(Request $request): JsonResponse
     {
@@ -86,6 +91,7 @@ class PlantationEventRequestController extends Controller
     private function validateSeedlingQuantities(array $quantities, int $siteId): array
     {
         $normalized = [];
+        $claimedInventory = [];
         foreach ($quantities as $speciesId => $quantity) {
             if (!ctype_digit((string) $speciesId) || !MangroveSpecies::whereKey((int) $speciesId)->exists()) {
                 throw ValidationException::withMessages([
@@ -94,8 +100,11 @@ class PlantationEventRequestController extends Controller
             }
 
             $species = MangroveSpecies::findOrFail((int) $speciesId);
-            $available = $this->inventoryEntriesForSite($siteId, $species)
-                ->sum(fn (SeedlingInventory $entry) => $this->inventoryBalance($entry));
+            $entries = $this->inventoryEntriesForSite($siteId, $species);
+            $available = $entries->sum(fn (SeedlingInventory $entry) => max(
+                0,
+                $this->inventoryBalance($entry) - ($claimedInventory[$entry->id] ?? 0),
+            ));
             if ((int) $quantity > $available) {
                 $speciesLabel = $species->local_name ?: $species->scientific_name;
                 throw ValidationException::withMessages([
@@ -103,6 +112,23 @@ class PlantationEventRequestController extends Controller
                         "{$speciesLabel} has only {$available} seedlings available for the selected site.",
                     ],
                 ]);
+            }
+
+            $remaining = (int) $quantity;
+            foreach ($entries as $entry) {
+                $entryId = (int) $entry->id;
+                $entryAvailable = max(
+                    0,
+                    $this->inventoryBalance($entry) - ($claimedInventory[$entryId] ?? 0),
+                );
+                $claimed = min($remaining, $entryAvailable);
+                if ($claimed > 0) {
+                    $claimedInventory[$entryId] = ($claimedInventory[$entryId] ?? 0) + $claimed;
+                    $remaining -= $claimed;
+                }
+                if ($remaining === 0) {
+                    break;
+                }
             }
 
             $normalized[(int) $speciesId] = (int) $quantity;
@@ -132,10 +158,7 @@ class PlantationEventRequestController extends Controller
 
     private function inventoryQuery(MangroveSpecies $species)
     {
-        $names = array_values(array_filter(array_unique([
-            mb_strtolower(trim($species->scientific_name)),
-            mb_strtolower(trim((string) $species->local_name)),
-        ])));
+        $names = $this->inventoryMatcher->queryNamesFor($species);
 
         return SeedlingInventory::query()
             ->whereIn(DB::raw('LOWER(TRIM(species_name))'), $names)

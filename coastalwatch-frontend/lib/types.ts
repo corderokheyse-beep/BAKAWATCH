@@ -486,6 +486,7 @@ export interface SeedlingAvailability {
   species_name: string
   total_remaining: number
   eligible_remaining?: number
+  mangrove_species_ids?: number[]
 }
 
 // ─── Inventory stock-movement ledger ──────────────────────────────────────────
