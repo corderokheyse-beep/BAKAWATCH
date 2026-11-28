@@ -230,7 +230,7 @@ export default function EventRequestPage() {
     const errs: Record<string, string> = {}
     if (!form.organization_name.trim()) errs.organization_name = 'Organization name is required.'
     if (!form.contact_person.trim())    errs.contact_person    = 'Contact person is required.'
-    if (!sites.some(site => site.name === form.contact_address)) errs.contact_address = 'Choose an active restoration site for the address.'
+    if (!form.contact_address.trim()) errs.contact_address = 'Organization address is required.'
     if (!form.contact_phone.trim()) errs.contact_phone = 'Mobile number is required.'
     if (!form.contact_email.trim())     errs.contact_email     = 'Email is required.'
     else if (!/\S+@\S+\.\S+/.test(form.contact_email)) errs.contact_email = 'Enter a valid email.'
@@ -388,14 +388,12 @@ export default function EventRequestPage() {
             <div><label className="label">Request Date</label><input className="input bg-gray-50" value={minDate} readOnly /></div>
             <div>
               <label className="label">Address *</label>
-              <select
+              <input
                 className={cn('input', errors.contact_address && 'border-red-400')}
-                value={sites.some(site => site.name === form.contact_address) ? form.contact_address : ''}
-                onChange={e => setForm(current => ({ ...current, contact_address: e.target.value }))}
-              >
-                <option value="">Select an active site</option>
-                {sites.map(site => <option key={site.id} value={site.name}>{site.name} · {site.barangay}</option>)}
-              </select>
+                placeholder="Organization street, barangay, municipality, province"
+                value={form.contact_address}
+                onChange={set('contact_address')}
+              />
               {errors.contact_address && <p className="mt-1 text-xs text-red-500">{errors.contact_address}</p>}
             </div>
 
