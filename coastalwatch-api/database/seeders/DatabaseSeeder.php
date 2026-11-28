@@ -507,5 +507,7 @@ class DatabaseSeeder extends Seeder
                 'status'              => 'open',
             ]);
         }
+
+        $this->call(MangroveInventoryJanuaryNovemberSeeder::class);
     }
 }

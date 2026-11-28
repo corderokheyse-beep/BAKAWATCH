@@ -406,74 +406,103 @@ export default function SeedlingsPage() {
 
       doc.setFillColor(...brand); doc.rect(0, 0, pageW, 22, 'F')
       doc.setTextColor(255, 255, 255); doc.setFontSize(14); doc.setFont('helvetica', 'bold')
-      doc.text('BAKAWATCH — Mangrove Inventory Report', 14, 10)
+      doc.text('MUNICIPAL ENVIRONMENT AND NATURAL RESOURCES OFFICE', 14, 9)
+      doc.setFontSize(12)
+      doc.text('MANGROVE SEEDLING NURSERY INVENTORY', 14, 15)
       doc.setFontSize(8); doc.setFont('helvetica', 'normal')
-      doc.text('Municipal Environment & Natural Resources Office (MENRO) · LGU Gloria, Oriental Mindoro', 14, 15.5)
-      doc.setFontSize(7.5)
-      doc.text(`Period: ${periodLabel} · ${visibleItems.length} entries · Generated ${new Date().toLocaleString('en-PH')}`, 14, 19.5)
+      doc.text('Municipality of Gloria, Oriental Mindoro', 14, 19)
       doc.setTextColor(0, 0, 0)
 
       let tableStartY = 27
+      doc.setFontSize(8); doc.setFont('helvetica', 'normal')
+      doc.text('Nursery location: LGU Gloria Municipal Nursery', 14, 24)
+      doc.text(`Inventory year: 2026`, 145, 24)
+      doc.text(`Prepared by: ______________________________`, 225, 24)
 
-      // ── Movement summary for the selected period (from the ledger) ──────────
-      // Reflects real stock movements in-window, which is what MENRO reports to
-      // the Provincial office. Fetched fresh so the PDF matches current data.
-      if (periodFilter !== 'all') {
-        let summary = periodSummary
-        try {
-          summary = await fetchInventoryPeriodSummary(periodFilter, siteFilter ? parseInt(siteFilter) : undefined)
-        } catch { /* fall back to the already-loaded summary */ }
-        if (summary) {
-          doc.setFontSize(10); doc.setFont('helvetica', 'bold'); doc.setTextColor(...brand)
-          doc.text(`Stock Movements — ${periodLabel}`, 14, tableStartY + 2)
-          doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'normal')
-          autoTable(doc, {
-            startY: tableStartY + 5,
-            head: [['Stock In', 'Planted Out', 'Lost', 'Net Change']],
-            body: [[
-              `+${summary.stock_in}`, `-${summary.planted_out}`, `-${summary.lost}`,
-              `${summary.net_change >= 0 ? '+' : ''}${summary.net_change}`,
-            ]],
-            theme: 'grid', showHead: true,
-            headStyles: { fillColor: brand, textColor: 255, fontSize: 8, fontStyle: 'bold', halign: 'center' },
-            bodyStyles: { fontSize: 10, fontStyle: 'bold', halign: 'center' },
-            margin: { left: 14, right: 14 },
-            tableWidth: 160,
-          })
-          tableStartY = (doc as any).lastAutoTable.finalY + 8
-        }
+      const monthNames = ['January','February','March','April','May','June','July','August','September','October','November']
+      const groupedMonths = periodFilter === 'all'
+        ? monthNames
+        : monthNames.filter(month => visibleItems.some(it => monthNames[new Date(it.date_received).getUTCMonth()] === month))
+
+      const consolidatedRows: (string | number)[][] = []
+      for (const month of groupedMonths) {
+        const monthIndex = monthNames.indexOf(month)
+        const rows = visibleItems.filter(it => new Date(it.date_received).getUTCMonth() === monthIndex)
+        if (rows.length === 0) continue
+
+        const beginning = rows.reduce((sum, it) => sum + (it.beginning_stock ?? 0), 0)
+        const added = rows.reduce((sum, it) => sum + it.quantity_received, 0)
+        const mortality = rows.reduce((sum, it) => sum + it.quantity_damaged, 0)
+        const released = rows.reduce((sum, it) => sum + it.quantity_planted, 0)
+        const ending = rows.reduce((sum, it) => sum + (it.ending_stock ?? it.quantity_remaining), 0)
+        consolidatedRows.push([month, beginning, added, mortality, released, ending])
+
+        doc.setFontSize(10); doc.setFont('helvetica', 'bold')
+        doc.text(`${month.toUpperCase()} — MANGROVE SEEDLING NURSERY INVENTORY`, 14, tableStartY)
+        doc.setFont('helvetica', 'normal')
+        autoTable(doc, {
+          startY: tableStartY + 3,
+          head: [['Species', 'Beginning', 'New', 'Mortality', 'No. Released', 'Destination', 'Ending']],
+          body: rows.map(it => [
+            it.species_name,
+            it.beginning_stock ?? 0,
+            it.quantity_received,
+            it.quantity_damaged,
+            it.quantity_planted,
+            it.site?.name?.replace(/ Mangrove.*$/, '').replace(/ Fish Sanctuary.*$/, '').replace(/ Conservation Zone.*$/, '').replace(/ Restoration Site.*$/, '').replace(/ Release Destination.*$/, '') ?? '—',
+            it.ending_stock ?? it.quantity_remaining,
+          ]),
+          foot: [['TOTAL', beginning, added, mortality, released, '—', ending]],
+          theme: 'grid', showHead: 'everyPage',
+          headStyles: { fillColor: brand, textColor: 255, fontSize: 7.5, fontStyle: 'bold', halign: 'center' },
+          footStyles: { fillColor: [230, 237, 233], textColor: 0, fontSize: 7.5, fontStyle: 'bold' },
+          bodyStyles: { fontSize: 7.5, halign: 'center' },
+          columnStyles: { 0: { halign: 'left' }, 5: { halign: 'left' } },
+          margin: { left: 14, right: 14 },
+        })
+        tableStartY = (doc as any).lastAutoTable.finalY + 10
       }
 
+      doc.addPage()
+      doc.setFillColor(...brand); doc.rect(0, 0, pageW, 18, 'F')
+      doc.setTextColor(255, 255, 255); doc.setFontSize(12); doc.setFont('helvetica', 'bold')
+      doc.text('CONSOLIDATED MANGROVE INVENTORY SUMMARY', 14, 10)
+      doc.setFontSize(8); doc.setFont('helvetica', 'normal')
+      doc.text('Municipality of Gloria, Oriental Mindoro · January–November', 14, 14)
+      doc.setTextColor(0, 0, 0)
+
+      const totalNew = consolidatedRows.reduce((sum, row) => sum + Number(row[2]), 0)
+      const totalMortality = consolidatedRows.reduce((sum, row) => sum + Number(row[3]), 0)
+      const totalReleased = consolidatedRows.reduce((sum, row) => sum + Number(row[4]), 0)
+      const finalEnding = consolidatedRows.length > 0 ? Number(consolidatedRows[consolidatedRows.length - 1][5]) : 0
       autoTable(doc, {
-        startY: tableStartY,
-        head: [['No.', 'Mangrove Species', 'Zonation', 'Seedling Source', 'Destination Site', 'Date', 'Received', 'Planted', 'Damaged', 'Balance', 'Remarks']],
-        body: visibleItems.map((it, i) => {
-          const lt = ledgerTotals[it.id]
-          return [
-            i + 1, it.species_name, zonationLabel(it.species_name),
-            it.source_nursery ?? '—', it.site?.name ?? '—', formatDate(it.date_received),
-            it.quantity_received,
-            lt ? lt.planted_out : (it.ledger_planted ?? it.quantity_planted),
-            lt ? lt.lost : (it.ledger_lost ?? it.quantity_damaged),
-            balances[it.id] ?? it.balance ?? it.quantity_remaining, it.notes ?? '—',
-          ]
-        }),
-        theme: 'striped', showHead: 'everyPage',
-        headStyles: { fillColor: brand, textColor: 255, fontSize: 7.5, fontStyle: 'bold' },
-        bodyStyles: { fontSize: 7.5 },
-        alternateRowStyles: { fillColor: [247, 250, 248] },
-        columnStyles: { 0: { cellWidth: 10 }, 1: { fontStyle: 'italic' } },
+        startY: 24,
+        head: [['Month', 'Beginning Stock', 'New Seedlings', 'Mortality', 'Released', 'Ending Stock']],
+        body: consolidatedRows,
+        foot: [['TOTAL MOVEMENT', '—', totalNew, totalMortality, totalReleased, finalEnding]],
+        theme: 'grid',
+        headStyles: { fillColor: brand, textColor: 255, fontSize: 8, fontStyle: 'bold', halign: 'center' },
+        footStyles: { fillColor: [230, 237, 233], textColor: 0, fontSize: 8, fontStyle: 'bold' },
+        bodyStyles: { fontSize: 8, halign: 'center' },
         margin: { left: 14, right: 14 },
       })
 
-      // Totals footer
-      const y = (doc as any).lastAutoTable.finalY + 6
-      doc.setFontSize(9); doc.setFont('helvetica', 'bold')
-      const tR = visibleItems.reduce((s, r) => s + r.quantity_received, 0)
-      const tP = visibleItems.reduce((s, r) => s + (ledgerTotals[r.id]?.planted_out ?? r.ledger_planted ?? r.quantity_planted), 0)
-      const tD = visibleItems.reduce((s, r) => s + (ledgerTotals[r.id]?.lost ?? r.ledger_lost ?? r.quantity_damaged), 0)
-      const tB = visibleItems.reduce((s, r) => s + (balances[r.id] ?? r.balance ?? r.quantity_remaining), 0)
-      doc.text(`Totals — Received: ${tR}   Planted: ${tP}   Damaged: ${tD}   Balance: ${tB}`, 14, y)
+      const formulaY = (doc as any).lastAutoTable.finalY + 8
+      doc.setFontSize(8); doc.setFont('helvetica', 'normal')
+      doc.text('Formula: Ending Stock = Beginning Stock + New Seedlings − Mortality − Number Released.', 14, formulaY)
+      doc.text('Destination options: Tambong, Sta. Theresa, Balete, and Agsalin.', 14, formulaY + 5)
+
+      const signatureY = formulaY + 18
+      doc.setFontSize(8)
+      doc.text('Prepared by:', 14, signatureY)
+      doc.text('Checked / Verified by:', 78, signatureY)
+      doc.text('Noted by:', 145, signatureY)
+      doc.text('____________________________', 14, signatureY + 12)
+      doc.text('____________________________', 78, signatureY + 12)
+      doc.text('____________________________', 145, signatureY + 12)
+      doc.text('Name / Signature / Date', 14, signatureY + 17)
+      doc.text('Name / Signature / Date', 78, signatureY + 17)
+      doc.text('Name / Signature / Date', 145, signatureY + 17)
 
       const pages = doc.getNumberOfPages()
       for (let i = 1; i <= pages; i++) {
