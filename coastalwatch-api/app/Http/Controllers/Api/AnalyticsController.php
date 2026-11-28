@@ -97,6 +97,12 @@ class AnalyticsController extends Controller
         ]);
     }
 
+    /** MENRO/admin — aggregate restoration analytics across all sites. */
+    public function overview(): JsonResponse
+    {
+        return response()->json($this->analytics->restorationOverview());
+    }
+
     /** menro / admin — full analytics for a site */
     public function show(RestorationSite $restorationSite, Request $request): JsonResponse
     {

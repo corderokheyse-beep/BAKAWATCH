@@ -11,6 +11,7 @@ import StatCard from '@/components/ui/StatCard'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
 import WeatherForecastCard from '@/components/dashboard/WeatherForecastCard'
+import RestorationAnalyticsSection, { type RestorationAnalyticsData } from '@/components/dashboard/RestorationAnalyticsSection'
 import { useAuth } from '@/lib/auth-context'
 import { fetchSites, fetchAllEvents, fetchSpecies, fetchEventRequests } from '@/lib/mangrove-api'
 import api from '@/lib/api'
@@ -50,6 +51,8 @@ export default function MenroDashboardPage() {
   const [events, setEvents]                 = useState<PlantingEvent[]>([])
   const [eventRequests, setEventRequests]   = useState<any[]>([])
   const [speciesCount, setSpeciesCount]     = useState(0)
+  const [restorationAnalytics, setRestorationAnalytics] = useState<RestorationAnalyticsData | null>(null)
+  const [analyticsLoadError, setAnalyticsLoadError] = useState(false)
   const [reports, setReports]               = useState<any[]>([])
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [eventTab, setEventTab]             = useState<'upcoming' | 'completed' | 'requests'>('upcoming')
@@ -73,9 +76,10 @@ export default function MenroDashboardPage() {
       fetchSpecies(),
       // All threat/growth reports (not just pending) so MENRO sees everything.
       api.get('/reports', { params: { per_page: 100 } }),
-    ]).then(([s, ev, er, sp, rp]) => {
-      const results = [s, ev, er, sp, rp]
-      const labels = ['sites', 'events', 'event requests', 'species', 'reports']
+      api.get<RestorationAnalyticsData>('/analytics/overview'),
+    ]).then(([s, ev, er, sp, rp, analytics]) => {
+      const results = [s, ev, er, sp, rp, analytics]
+      const labels = ['sites', 'events', 'event requests', 'species', 'reports', 'overall analytics']
       results.forEach((result, index) => {
         if (result.status === 'rejected') {
           console.error(`[MENRO dashboard] Failed to load ${labels[index]}.`, result.reason)
@@ -86,6 +90,11 @@ export default function MenroDashboardPage() {
       if (er.status === 'fulfilled') setEventRequests(er.value)
       if (sp.status === 'fulfilled') setSpeciesCount(sp.value.length)
       if (rp.status === 'fulfilled') setReports(rp.value.data?.data ?? [])
+      if (analytics.status === 'fulfilled') {
+        setRestorationAnalytics(analytics.value.data)
+      } else {
+        setAnalyticsLoadError(true)
+      }
     }).finally(() => setLoading(false))
   }, [authLoading, isMenro]) // eslint-disable-line
 
@@ -284,6 +293,15 @@ export default function MenroDashboardPage() {
             <StatCard key={card.title} {...card} />
           ))}
         </div>
+
+        {restorationAnalytics
+          ? <RestorationAnalyticsSection data={restorationAnalytics} />
+          : analyticsLoadError && (
+            <div className="card border border-amber-200 bg-amber-50/50">
+              <p className="text-sm font-semibold text-amber-800">Overall restoration analytics could not be loaded.</p>
+              <p className="text-xs text-amber-700 mt-1">Refresh the page or contact an administrator if this continues.</p>
+            </div>
+          )}
 
         {/* ── Reports (Threat & Growth Monitoring) — full width ───────────── */}
         <div className="reveal bg-white rounded-2xl border border-gray-100 shadow-card overflow-hidden

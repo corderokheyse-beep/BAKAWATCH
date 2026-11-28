@@ -114,10 +114,25 @@ test('admin dashboard returns null survival measures when no plantation records 
         ->assertJsonCount(12, 'restoration_analytics.planting_trend');
 });
 
+test('MENRO admins can load overall analytics for their dashboard', function () {
+    $menro = User::factory()->create(['role' => 'menro']);
+
+    $this->actingAs($menro)
+        ->getJson('/api/analytics/overview')
+        ->assertOk()
+        ->assertJsonPath('total_sites', 0)
+        ->assertJsonPath('plantation_records', 0)
+        ->assertJsonCount(12, 'planting_trend');
+});
+
 test('non-admin users cannot access overall admin restoration analytics', function () {
     $staff = User::factory()->create(['role' => 'staff']);
 
     $this->actingAs($staff)
         ->getJson('/api/admin/dashboard')
+        ->assertForbidden();
+
+    $this->actingAs($staff)
+        ->getJson('/api/analytics/overview')
         ->assertForbidden();
 });

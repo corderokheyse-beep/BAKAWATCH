@@ -336,6 +336,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Analytics reads — MENRO/admin/staff plus DENR + research evaluators + participants.
     Route::middleware('role:menro,admin,staff,denr,evaluator,field_worker,volunteer,user')->group(function () {
+        Route::get('/analytics/overview', [AnalyticsController::class, 'overview'])
+            ->middleware('role:menro,admin');
         Route::get('/analytics/{restorationSite}', [AnalyticsController::class, 'show']);
         Route::get('/analytics/{restorationSite}/predict-growth', [AnalyticsController::class, 'predictGrowth']);
     });
