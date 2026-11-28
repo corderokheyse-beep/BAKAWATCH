@@ -8,7 +8,6 @@ import Link from 'next/link'
 import nextDynamic from 'next/dynamic'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
-import WeatherForecastCard from '@/components/dashboard/WeatherForecastCard'
 import RestorationAnalyticsSection, { type RestorationAnalyticsData } from '@/components/dashboard/RestorationAnalyticsSection'
 import api from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
@@ -165,8 +164,6 @@ export default function AdminDashboardPage() {
             Refresh data
           </button>
         </div>
-
-        <WeatherForecastCard />
 
         {/* System health banner */}
         {health && <SystemHealthBanner health={health} />}
