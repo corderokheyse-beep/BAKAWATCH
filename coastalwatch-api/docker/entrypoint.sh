@@ -20,6 +20,11 @@ php artisan route:cache || echo "Route cache failed — continuing"
 echo "==> Running migrations..."
 php artisan migrate --force || echo "Migration failed — will retry on next boot"
 
+if [ "${RUN_MANGROVE_INVENTORY_SEEDER:-false}" = "true" ]; then
+    echo "==> Seeding January–November mangrove inventory..."
+    php artisan db:seed --class='Database\Seeders\MangroveInventoryJanuaryNovemberSeeder' --force
+fi
+
 # Set storage permissions
 echo "==> Setting permissions..."
 mkdir -p /var/www/html/storage/logs
