@@ -28,7 +28,7 @@ class MangroveMLService
     public function analyze(UploadedFile $image): ?array
     {
         try {
-            $response = Http::timeout(15)
+            $response = Http::connectTimeout(10)->timeout(90)
                 ->attach('file', file_get_contents($image->getRealPath()), $image->getClientOriginalName())
                 ->post("{$this->baseUrl}/predict");
 

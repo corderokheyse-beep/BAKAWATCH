@@ -117,6 +117,7 @@ export default function NewReportPage() {
       form.append('image', file)
       const { data } = await api.post('/reports/analyze-image', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 95000,
       })
       const result: MLResult = {
         species:            data.species            ?? 'Unknown',
