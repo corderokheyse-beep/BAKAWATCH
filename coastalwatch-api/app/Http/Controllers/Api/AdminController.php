@@ -12,6 +12,7 @@ use App\Models\Report;
 use App\Models\RestorationProject;
 use App\Models\RestorationSite;
 use App\Models\User;
+use App\Services\AnalyticsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Hash;
 
 class AdminController extends Controller
 {
+    public function __construct(private AnalyticsService $analytics) {}
+
     public function createUser(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -310,7 +313,88 @@ class AdminController extends Controller
             'latest_backup'          => $latestBackup,
             'recent_alerts'          => $recentAlerts,
             'summary_reports'        => $summaryReports,
+            'restoration_analytics'  => $this->restorationAnalyticsOverview(),
         ]);
+    }
+
+    /**
+     * Aggregated restoration analytics for the admin dashboard.
+     * Counts include all non-deleted sites and only use recorded field data.
+     */
+    private function restorationAnalyticsOverview(): array
+    {
+        $survival = $this->analytics->overallSurvivalSummary();
+        $startMonth = now()->startOfMonth()->subMonths(11);
+        $endExclusive = now()->addDay()->toDateString();
+        $monthExpression = 'SUBSTR(CAST(pr.date_planted AS TEXT), 1, 7)';
+
+        $plantingByMonth = DB::table('plantation_records as pr')
+            ->join('restoration_sites as rs', 'rs.id', '=', 'pr.restoration_site_id')
+            ->whereNull('rs.deleted_at')
+            ->where('pr.date_planted', '>=', $startMonth->toDateString())
+            ->where('pr.date_planted', '<', $endExclusive)
+            ->selectRaw("{$monthExpression} AS month, COUNT(pr.id) AS count")
+            ->groupByRaw($monthExpression)
+            ->pluck('count', 'month')
+            ->map(fn ($count) => (int) $count)
+            ->all();
+
+        $plantingTrend = [];
+        for ($offset = 0; $offset < 12; $offset++) {
+            $month = $startMonth->copy()->addMonths($offset);
+            $key = $month->format('Y-m');
+            $plantingTrend[] = [
+                'month' => $key,
+                'count' => $plantingByMonth[$key] ?? 0,
+            ];
+        }
+
+        $treesBySite = DB::table('restoration_sites as rs')
+            ->leftJoin('plantation_records as pr', 'pr.restoration_site_id', '=', 'rs.id')
+            ->whereNull('rs.deleted_at')
+            ->select('rs.id', 'rs.name')
+            ->selectRaw('COUNT(pr.id) AS tree_count')
+            ->groupBy('rs.id', 'rs.name')
+            ->orderByDesc('tree_count')
+            ->get()
+            ->map(fn ($site) => [
+                'name' => $site->name,
+                'tree_count' => (int) $site->tree_count,
+            ])
+            ->values()
+            ->all();
+
+        $speciesDistribution = DB::table('plantation_records as pr')
+            ->join('restoration_sites as rs', 'rs.id', '=', 'pr.restoration_site_id')
+            ->whereNull('rs.deleted_at')
+            ->select('pr.species_name')
+            ->selectRaw('COUNT(pr.id) AS count')
+            ->groupBy('pr.species_name')
+            ->orderByDesc('count')
+            ->get()
+            ->map(fn ($species) => [
+                'species_name' => $species->species_name,
+                'count' => (int) $species->count,
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'total_sites' => RestorationSite::count(),
+            'plantation_records' => $survival['total'],
+            'planted_hectares' => round((float) RestorationSite::sum('planted_hectares'), 2),
+            'monitored_records' => $survival['monitored_count'],
+            'survival_rate' => $survival['survival_rate'],
+            'monitoring_coverage' => $survival['coverage_percent'],
+            'survival_outcomes' => [
+                'alive' => $survival['alive_count'],
+                'dead' => $survival['observed_dead_count'],
+                'unmonitored' => $survival['unmonitored_count'],
+            ],
+            'planting_trend' => $plantingTrend,
+            'trees_by_site' => $treesBySite,
+            'species_distribution' => $speciesDistribution,
+        ];
     }
 
     /**

@@ -12,10 +12,11 @@ interface Props {
   labels: string[]
   data: number[]
   label?: string
+  horizontal?: boolean
 }
 
 // Teal gradient-style bars, rounded tops — matches the Summary Reports mock.
-export default function DashboardBarChart({ labels, data, label = 'Count' }: Props) {
+export default function DashboardBarChart({ labels, data, label = 'Count', horizontal = false }: Props) {
   return (
     <Bar
       data={{
@@ -32,16 +33,27 @@ export default function DashboardBarChart({ labels, data, label = 'Count' }: Pro
       options={{
         responsive: true,
         maintainAspectRatio: false,
+        indexAxis: horizontal ? 'y' : 'x',
         plugins: { legend: { display: false } },
-        scales: {
-          x: { grid: { display: false }, ticks: { font: { size: 10 }, color: '#9ca3af' } },
-          y: {
-            beginAtZero: true,
-            grid: { color: '#f1f5f4' },
-            border: { display: false },
-            ticks: { font: { size: 10 }, color: '#9ca3af', precision: 0 },
-          },
-        },
+        scales: horizontal
+          ? {
+              x: {
+                beginAtZero: true,
+                grid: { color: '#f1f5f4' },
+                border: { display: false },
+                ticks: { font: { size: 10 }, color: '#9ca3af', precision: 0 },
+              },
+              y: { grid: { display: false }, ticks: { font: { size: 10 }, color: '#6b7280' } },
+            }
+          : {
+              x: { grid: { display: false }, ticks: { font: { size: 10 }, color: '#9ca3af' } },
+              y: {
+                beginAtZero: true,
+                grid: { color: '#f1f5f4' },
+                border: { display: false },
+                ticks: { font: { size: 10 }, color: '#9ca3af', precision: 0 },
+              },
+            },
       }}
     />
   )

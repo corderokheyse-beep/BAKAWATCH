@@ -145,6 +145,79 @@ class AnalyticsService
     }
 
     /**
+     * Aggregate the configured survival methodology across all non-deleted sites.
+     *
+     * @return array{
+     *   total:int,
+     *   alive_count:int,
+     *   dead_count:int,
+     *   observed_dead_count:int,
+     *   monitored_count:int,
+     *   unmonitored_count:int,
+     *   replacement_count:int,
+     *   denominator:int,
+     *   survival_rate:float|null,
+     *   coverage_percent:float|null
+     * }
+     */
+    public function overallSurvivalSummary(): array
+    {
+        $cfg                 = config('monitoring.survival');
+        $includeReplacements = (bool) ($cfg['include_replacements_in_denominator'] ?? false);
+        $unmonitoredTreatment = $cfg['unmonitored_treatment'] ?? 'exclude';
+        $hasReplacementCol   = $this->columnExists('plantation_records', 'is_replacement');
+        $replacementExpr     = $hasReplacementCol ? 'pr.is_replacement' : 'FALSE';
+
+        $row = DB::selectOne(
+            "SELECT
+                COUNT(pr.id) AS total_records,
+                COUNT(mr_last.survival_status) AS monitored,
+                COUNT(CASE WHEN mr_last.survival_status = 'alive' THEN 1 END) AS alive_count,
+                COUNT(CASE WHEN mr_last.survival_status = 'dead' THEN 1 END) AS dead_count,
+                COUNT(CASE WHEN {$replacementExpr} IS TRUE THEN 1 END) AS replacement_count
+            FROM plantation_records pr
+            JOIN restoration_sites rs ON rs.id = pr.restoration_site_id AND rs.deleted_at IS NULL
+            LEFT JOIN (
+                SELECT mr.plantation_record_id, mr.survival_status,
+                       ROW_NUMBER() OVER (PARTITION BY mr.plantation_record_id ORDER BY mr.monitoring_date DESC) AS rn
+                FROM monitoring_records mr
+            ) mr_last ON mr_last.plantation_record_id = pr.id AND mr_last.rn = 1"
+        );
+
+        $totalRecords     = (int) ($row->total_records ?? 0);
+        $monitored        = (int) ($row->monitored ?? 0);
+        $aliveCount       = (int) ($row->alive_count ?? 0);
+        $observedDeadCount = (int) ($row->dead_count ?? 0);
+        $deadCount        = $observedDeadCount;
+        $replacementCount = (int) ($row->replacement_count ?? 0);
+        $unmonitored      = max($totalRecords - $monitored, 0);
+        $denominator      = $includeReplacements
+            ? $totalRecords
+            : max($totalRecords - $replacementCount, 0);
+
+        if ($unmonitoredTreatment === 'count_as_dead') {
+            $deadCount += $unmonitored;
+        }
+
+        return [
+            'total'              => $totalRecords,
+            'alive_count'        => $aliveCount,
+            'dead_count'         => $deadCount,
+            'observed_dead_count'=> $observedDeadCount,
+            'monitored_count'    => $monitored,
+            'unmonitored_count'  => $unmonitored,
+            'replacement_count'  => $replacementCount,
+            'denominator'        => $denominator,
+            'survival_rate'      => $denominator > 0
+                ? round($aliveCount * 100.0 / $denominator, 2)
+                : null,
+            'coverage_percent'   => $totalRecords > 0
+                ? round($monitored * 100.0 / $totalRecords, 2)
+                : null,
+        ];
+    }
+
+    /**
      * Portable check for whether a column exists, so newer analytics keeps
      * working on installations that haven't run later migrations yet.
      */
