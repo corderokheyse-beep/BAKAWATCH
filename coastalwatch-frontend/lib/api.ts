@@ -4,10 +4,9 @@ import Cookies from 'js-cookie'
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL,
   headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-  // Local SQLite-backed endpoints can take longer while several dashboard
-  // requests are being served together. Keep a finite limit, with enough room
-  // for those queries to complete.
-  timeout: 30000,
+  // Render free tier can take up to 60s to wake from sleep on first request.
+  // Using 65s timeout to handle cold starts gracefully.
+  timeout: 65000,
 })
 
 api.interceptors.request.use((config) => {
