@@ -25,6 +25,12 @@ RUN docker-php-ext-install \
     zip \
     opcache
 
+# Configure PHP-FPM to listen on TCP 9000 instead of a socket
+RUN sed -i 's|listen = /var/run/php/php-fpm.sock|listen = 127.0.0.1:9000|g' \
+    /usr/local/etc/php-fpm.d/www.conf || true; \
+    echo '[www]' > /usr/local/etc/php-fpm.d/zz-render.conf; \
+    echo 'listen = 127.0.0.1:9000' >> /usr/local/etc/php-fpm.d/zz-render.conf
+
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
@@ -38,7 +44,8 @@ COPY . .
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 
 # Set permissions
-RUN chown -R www-data:www-data /var/www/html \
+RUN mkdir -p storage/logs storage/framework/cache storage/framework/sessions storage/framework/views \
+    && chown -R www-data:www-data /var/www/html \
     && chmod -R 755 /var/www/html/storage \
     && chmod -R 755 /var/www/html/bootstrap/cache
 

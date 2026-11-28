@@ -1,24 +1,36 @@
 #!/bin/sh
 set -e
 
+echo "==> Starting BAKAWATCH API..."
+
 # Generate app key if not set
 if [ -z "$APP_KEY" ]; then
+    echo "==> Generating app key..."
     php artisan key:generate --force
 fi
 
-# Cache config and routes only (no view cache — API has no views)
-php artisan config:cache
-php artisan route:cache
+# Cache config and routes
+echo "==> Caching config..."
+php artisan config:cache || echo "Config cache failed — continuing"
 
-# Run migrations
-php artisan migrate --force
+echo "==> Caching routes..."
+php artisan route:cache || echo "Route cache failed — continuing"
+
+# Run migrations — allow failure on first boot (DB may not be ready)
+echo "==> Running migrations..."
+php artisan migrate --force || echo "Migration failed — will retry on next boot"
 
 # Set storage permissions
-chmod -R 775 /var/www/html/storage
-chmod -R 775 /var/www/html/bootstrap/cache
+echo "==> Setting permissions..."
+mkdir -p /var/www/html/storage/logs
+mkdir -p /var/www/html/storage/framework/cache
+mkdir -p /var/www/html/storage/framework/sessions
+mkdir -p /var/www/html/storage/framework/views
+chmod -R 775 /var/www/html/storage || true
+chmod -R 775 /var/www/html/bootstrap/cache || true
 
 # Create storage symlink
 php artisan storage:link || true
 
-# Start supervisor (runs php-fpm + nginx)
+echo "==> Launching supervisord..."
 exec /usr/bin/supervisord -c /etc/supervisord.conf
