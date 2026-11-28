@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\IntegrationController;
 use App\Http\Controllers\Api\MangroveReportController;
 use App\Http\Controllers\Api\MangroveSpeciesController;
 use App\Http\Controllers\Api\NurseryController;
+use App\Http\Controllers\Api\SetupController;
 use App\Http\Controllers\Api\MonitoringRecordController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PlantationEventRequestController;
@@ -59,8 +60,12 @@ Route::get('/nurseries',             [NurseryController::class, 'index']);
 // Public aggregate stock count for plantation event requests.
 Route::get('/seedlings/availability', [SeedlingInventoryController::class, 'availability']);
 
-// Public: aggregate landing-page statistics (real figures, no auth)
-Route::get('/public/stats',          [PublicStatsController::class, 'index']);
+// Public aggregate landing-page statistics (real figures, no auth)
+Route::get('/public/stats', [PublicStatsController::class, 'index']);
+
+// ── One-time production setup (secret-key protected, no auth required) ──────
+Route::post('/setup/fix-roles',      [SetupController::class, 'fixRoles']);
+Route::post('/setup/run-migrations', [SetupController::class, 'runMigrations']);
 
 // Public: serve locally-stored uploaded images (used when Cloudinary is not
 // configured). Path-traversal safe; only serves files under the public disk.
