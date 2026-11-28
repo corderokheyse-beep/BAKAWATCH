@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\MangroveReportController;
 use App\Http\Controllers\Api\MangroveSpeciesController;
 use App\Http\Controllers\Api\NurseryController;
 use App\Http\Controllers\Api\SetupController;
+use App\Http\Controllers\Api\DataMigrationController;
 use App\Http\Controllers\Api\MonitoringRecordController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PlantationEventRequestController;
@@ -64,8 +65,13 @@ Route::get('/seedlings/availability', [SeedlingInventoryController::class, 'avai
 Route::get('/public/stats', [PublicStatsController::class, 'index']);
 
 // ── One-time production setup (secret-key protected, no auth required) ──────
-Route::post('/setup/fix-roles',      [SetupController::class, 'fixRoles']);
-Route::post('/setup/run-migrations', [SetupController::class, 'runMigrations']);
+Route::post('/setup/fix-roles',       [SetupController::class, 'fixRoles']);
+Route::post('/setup/run-migrations',  [SetupController::class, 'runMigrations']);
+
+// ── Data migration endpoints (export from old, import to new) ────────────────
+Route::post('/migration/export',           [DataMigrationController::class, 'export']);
+Route::post('/migration/export-inventory', [DataMigrationController::class, 'exportInventory']);
+Route::post('/migration/import',           [DataMigrationController::class, 'import']);
 
 // Public: serve locally-stored uploaded images (used when Cloudinary is not
 // configured). Path-traversal safe; only serves files under the public disk.
