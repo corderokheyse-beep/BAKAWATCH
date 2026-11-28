@@ -10,3 +10,4 @@ taskkill /FI "WINDOWTITLE eq BAKAWATCH - Frontend (port 3000)" /T /F >nul 2>&1
 echo  All BAKAWATCH services have been stopped.
 echo.
 pause
+

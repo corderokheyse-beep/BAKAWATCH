@@ -1,31 +1,57 @@
-FROM php:8.3-apache-bookworm
+FROM php:8.2-fpm-alpine
 
-ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
-    PORT=10000
+# Install system dependencies
+RUN apk add --no-cache \
+    nginx \
+    curl \
+    libpng-dev \
+    libzip-dev \
+    zip \
+    unzip \
+    postgresql-dev \
+    oniguruma-dev \
+    supervisor
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        libfreetype6-dev libjpeg62-turbo-dev libpng-dev libpq-dev libzip-dev libicu-dev unzip \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j"$(nproc)" bcmath exif gd intl opcache pcntl pdo_pgsql pgsql zip \
-    && a2enmod rewrite headers \
-    && rm -rf /var/lib/apt/lists/*
+# Install PHP extensions
+RUN docker-php-ext-install \
+    pdo \
+    pdo_pgsql \
+    pgsql \
+    mbstring \
+    exif \
+    pcntl \
+    bcmath \
+    gd \
+    zip \
+    opcache
 
-COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+# Install Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+# Set working directory
 WORKDIR /var/www/html
 
-COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader --no-scripts
-
+# Copy application files
 COPY . .
-RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
-    && composer dump-autoload --no-dev --optimize \
-    && chown -R www-data:www-data storage bootstrap/cache \
-    && chmod -R ug+rwX storage bootstrap/cache
 
-COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
-COPY docker/entrypoint.sh /usr/local/bin/bakawatch-entrypoint
-RUN chmod +x /usr/local/bin/bakawatch-entrypoint \
-    && printf '\n upload_max_filesize=64M\n post_max_size=64M\n memory_limit=512M\n' > /usr/local/etc/php/conf.d/uploads.ini
+# Install PHP dependencies
+RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-EXPOSE 10000
-ENTRYPOINT ["bakawatch-entrypoint"]
+# Set permissions
+RUN chown -R www-data:www-data /var/www/html \
+    && chmod -R 755 /var/www/html/storage \
+    && chmod -R 755 /var/www/html/bootstrap/cache
+
+# Copy nginx config
+COPY docker/nginx.conf /etc/nginx/nginx.conf
+
+# Copy supervisor config
+COPY docker/supervisord.conf /etc/supervisord.conf
+
+# Copy entrypoint
+COPY docker/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+EXPOSE 8000
+
+ENTRYPOINT ["/entrypoint.sh"]

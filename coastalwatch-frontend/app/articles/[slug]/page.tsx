@@ -91,6 +91,8 @@ export default function ArticleDetailPage() {
   const updatedAt = (article as any).updated_at
   const wasUpdated = updatedAt && updatedAt !== article.created_at
 
+
+  
   return (
     <SidebarLayout title={article.title} subtitle="Articles & Tips">
       <div className="page-container max-w-3xl mx-auto space-y-6">
