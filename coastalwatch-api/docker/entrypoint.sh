@@ -6,10 +6,9 @@ if [ -z "$APP_KEY" ]; then
     php artisan key:generate --force
 fi
 
-# Cache config and routes
+# Cache config and routes only (no view cache — API has no views)
 php artisan config:cache
 php artisan route:cache
-php artisan view:cache
 
 # Run migrations
 php artisan migrate --force
