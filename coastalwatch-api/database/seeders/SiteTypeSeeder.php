@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Back-fills site_type for all starter Gloria barangay sites.
  *
- * Planting sites  : Tambong, Balete, Sta. Theresa, Agsalin
- * Mangrove areas  : Maragooc, Guimbonan
+ * Protected areas : Balete, Sta. Theresa
+ * Planting sites  : Tambong, Agsalin
+ * Identified areas: Maragooc, Guimbonan
  *
  * All other barangays default to 'planting_site' (the column default).
  *
@@ -22,23 +23,28 @@ class SiteTypeSeeder extends Seeder
 {
     public function run(): void
     {
+        $protectedAreas = ['Balete', 'Sta. Theresa'];
+        $updatedProtected = DB::table('restoration_sites')
+            ->whereIn('barangay', $protectedAreas)
+            ->whereNull('deleted_at')
+            ->update(['site_type' => 'protected_area']);
+
         // Identified natural mangrove areas
         $mangroveAreas = ['Maragooc', 'Guimbonan'];
 
         $updatedMangrove = DB::table('restoration_sites')
             ->whereIn('barangay', $mangroveAreas)
             ->whereNull('deleted_at')
-            ->update(['site_type' => 'mangrove_area']);
+            ->update(['site_type' => 'identified_mangrove_area']);
 
         // Planting / restoration sites
-        $plantingSites = ['Tambong', 'Balete', 'Sta. Theresa', 'Agsalin',
-                          'San Antonio', 'Kawit', 'Lucio Laurel'];
+        $plantingSites = ['Tambong', 'Agsalin', 'San Antonio', 'Kawit', 'Lucio Laurel'];
 
         $updatedPlanting = DB::table('restoration_sites')
             ->whereIn('barangay', $plantingSites)
             ->whereNull('deleted_at')
             ->update(['site_type' => 'planting_site']);
 
-        $this->command?->info("Site types back-filled: {$updatedMangrove} mangrove areas, {$updatedPlanting} planting sites.");
+        $this->command?->info("Site types back-filled: {$updatedProtected} protected areas, {$updatedPlanting} planting sites, {$updatedMangrove} identified mangrove areas.");
     }
 }

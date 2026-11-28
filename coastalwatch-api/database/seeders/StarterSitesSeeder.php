@@ -35,21 +35,27 @@ class StarterSitesSeeder extends Seeder
         $fieldId = User::where('role', 'field_worker')->where('is_active', true)->first()?->id ?? $adminId;
 
         $sites = [
-            ['Agsalin Mangrove Reserve',            'Agsalin',      16.8, 2020, 12.8838292, 121.4727700],
-            ['Maragooc Coastal Mangrove Zone',      'Maragooc',      8.5, 2021, 12.8965308, 121.4728645],
-            ['Guimbonan Mangrove Belt',             'Guimbonan',     6.2, 2022, 12.9051536, 121.4748765],
-            ['Sta. Theresa Fish Sanctuary',         'Sta. Theresa', 38.1, 2018, 12.9179488, 121.4821010],
-            ['Balete Mangrove Restoration Site',    'Balete',        4.5, 2023, 12.9349593, 121.4714367],
-            ['San Antonio Coastal Mangrove Area',   'San Antonio',   7.0, 2021, 12.9450137, 121.4926727],
-            ['Kawit Shoreline Mangrove Project',    'Kawit',         5.8, 2022, 12.9624753, 121.4811897],
-            ['Tambong Mangrove Conservation Zone',  'Tambong',       9.3, 2019, 12.9720401, 121.4888646],
+            ['Brgy. Agsalin Mangrove Planting Site',            'Agsalin',      16.8, 2020, 12.8838292, 121.4727700, 'planting_site'],
+            ['Brgy. Maragooc Identified Mangrove Area',         'Maragooc',      8.5, 2021, 12.8965308, 121.4728645, 'identified_mangrove_area'],
+            ['Brgy. Guimbonan Identified Mangrove Area',        'Guimbonan',     6.2, 2022, 12.9051536, 121.4748765, 'identified_mangrove_area'],
+            ['Brgy. Sta. Theresa Mangrove Protected Area',      'Sta. Theresa', 38.1, 2018, 12.9179488, 121.4821010, 'protected_area'],
+            ['Brgy. Balete Mangrove Protected Area',            'Balete',        4.5, 2023, 12.9349593, 121.4714367, 'protected_area'],
+            ['San Antonio Coastal Mangrove Area',               'San Antonio',   7.0, 2021, 12.9450137, 121.4926727, 'planting_site'],
+            ['Kawit Shoreline Mangrove Project',                'Kawit',         5.8, 2022, 12.9624753, 121.4811897, 'planting_site'],
+            ['Brgy. Tambong Mangrove Planting Site',            'Tambong',       9.3, 2019, 12.9720401, 121.4888646, 'planting_site'],
         ];
 
         $seededSites = [];
-        foreach ($sites as [$name, $barangay, $area, $year, $lat, $lng]) {
-            $existing = RestorationSite::where('name', $name)->first();
+        foreach ($sites as [$name, $barangay, $area, $year, $lat, $lng, $siteType]) {
+            $existing = RestorationSite::where('barangay', $barangay)->orderBy('id')->first()
+                ?? RestorationSite::where('name', $name)->first();
             if ($existing) {
-                $seededSites[] = $existing;
+                $existing->update([
+                    'name' => $name,
+                    'site_type' => $siteType,
+                    'barangay' => $barangay,
+                ]);
+                $seededSites[] = $existing->fresh();
                 continue;
             }
             $site = RestorationSite::create([
@@ -59,6 +65,7 @@ class StarterSitesSeeder extends Seeder
                 'area_hectares'    => $area,
                 'barangay'         => $barangay,
                 'status'           => 'active',
+                'site_type'        => $siteType,
                 'established_year' => $year,
                 'latitude'         => $lat,
                 'longitude'        => $lng,

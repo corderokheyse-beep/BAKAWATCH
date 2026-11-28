@@ -90,7 +90,7 @@ class RestorationSiteController extends Controller
         }
 
         $sites = DB::select(
-            "SELECT id, name, description, area_hectares, planted_hectares, barangay, status,
+            "SELECT id, name, description, area_hectares, planted_hectares, barangay, status, site_type,
                     established_year, latitude, longitude, created_by, assigned_to, created_at, updated_at,
                     boundary_type, COALESCE(ST_AsGeoJSON(boundary), boundary_geojson) AS boundary_geojson
              FROM restoration_sites
@@ -142,7 +142,7 @@ class RestorationSiteController extends Controller
             'name'             => 'required|string|max:255',
             'description'      => 'nullable|string',
             'status'           => 'required|in:active,inactive,in_progress',
-            'site_type'        => 'nullable|in:planting_site,mangrove_area',
+            'site_type'        => 'nullable|in:planting_site,protected_area,identified_mangrove_area,mangrove_area',
             'barangay'         => 'nullable|string|max:255',
             'established_year' => 'nullable|integer|min:1900|max:2100',
             'area_hectares'    => 'nullable|numeric|min:0',
@@ -207,7 +207,7 @@ class RestorationSiteController extends Controller
             ]);
         } else {
             $siteData = DB::selectOne(
-                "SELECT id, name, description, area_hectares, planted_hectares, barangay, status,
+                "SELECT id, name, description, area_hectares, planted_hectares, barangay, status, site_type,
                         established_year, latitude, longitude, created_by, assigned_to, created_at, updated_at,
                         boundary_type, COALESCE(ST_AsGeoJSON(boundary), boundary_geojson) AS boundary_geojson
                  FROM restoration_sites WHERE id = ?",
@@ -252,7 +252,7 @@ class RestorationSiteController extends Controller
             'name'             => 'sometimes|string|max:255',
             'description'      => 'nullable|string',
             'status'           => 'sometimes|in:active,inactive,in_progress',
-            'site_type'        => 'nullable|in:planting_site,mangrove_area',
+            'site_type'        => 'nullable|in:planting_site,protected_area,identified_mangrove_area,mangrove_area',
             'barangay'         => 'nullable|string|max:255',
             'established_year' => 'nullable|integer|min:1900|max:2100',
             'area_hectares'    => 'nullable|numeric|min:0',

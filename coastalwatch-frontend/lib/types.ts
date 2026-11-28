@@ -176,7 +176,7 @@ export interface DashboardStats {
 // ─── Mangrove Monitoring System Types ────────────────────────────────────────
 
 export type SiteStatus = 'active' | 'inactive' | 'in_progress'
-export type SiteType   = 'planting_site' | 'mangrove_area'
+export type SiteType   = 'planting_site' | 'protected_area' | 'identified_mangrove_area'
 
 export interface SiteSpecies {
   species_name: string
@@ -219,7 +219,7 @@ export interface RestorationSite {
   planted_hectares?: number | null
   barangay?: string
   status: SiteStatus
-  site_type?: SiteType     // 'planting_site' | 'mangrove_area'
+  site_type?: SiteType
   established_year?: number
   latitude?: number
   longitude?: number

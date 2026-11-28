@@ -9,7 +9,8 @@ import { useAuth } from '@/lib/auth-context'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
-import type { RestorationSite } from '@/lib/types'
+import type { RestorationSite, SiteType } from '@/lib/types'
+import { getDisplayedMangroveSites, SITE_TYPE_CONFIG, SITE_TYPE_OPTIONS } from '@/lib/mangrove-sites'
 import {
   MapPin, Filter, Plus, TreePine, Layers, Activity,
   Search, X, ChevronRight, BarChart2, Pencil,
@@ -24,11 +25,6 @@ const STATUS_CONFIG: Record<string, { label: string; Icon: LucideIcon; color: st
   inactive:    { label: 'Inactive',    Icon: Ban,    color: '#4b5563', bg: '#f9fafb', text: '#4b5563' },
 }
 
-const SITE_TYPE_CONFIG = {
-  planting_site: { label: '🌱 Planting Site', bg: '#dcfce7', text: '#15803d', border: '#86efac' },
-  mangrove_area: { label: '🌳 Mangrove Area',  bg: '#cffafe', text: '#0e7490', border: '#67e8f9' },
-}
-
 export default function SitesPage() {
   const { user } = useAuth()
   const [sites, setSites]               = useState<RestorationSite[]>([])
@@ -36,7 +32,7 @@ export default function SitesPage() {
   const [search, setSearch]             = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [barangayFilter, setBarangayFilter] = useState('')
-  const [typeFilter, setTypeFilter]     = useState('')
+  const [typeFilter, setTypeFilter]     = useState<SiteType | ''>('')
 
   // MENRO / staff / admin can edit site details (matches the backend
   // role:menro,admin,staff gate on PUT /sites/{id}). The editing itself happens
@@ -50,9 +46,10 @@ export default function SitesPage() {
       .finally(() => setLoading(false))
   }, [])
 
-  const barangays = Array.from(new Set(sites.map(s => s.barangay).filter(Boolean))).sort() as string[]
+  const displayedSites = getDisplayedMangroveSites(sites)
+  const barangays = Array.from(new Set(displayedSites.map(s => s.barangay).filter(Boolean))).sort() as string[]
 
-  const filtered = sites.filter(s => {
+  const filtered = displayedSites.filter(s => {
     if (statusFilter   && s.status    !== statusFilter)   return false
     if (typeFilter     && (s.site_type ?? 'planting_site') !== typeFilter) return false
     if (barangayFilter && s.barangay !== barangayFilter) return false
@@ -64,7 +61,7 @@ export default function SitesPage() {
   const hasFilters = !!(search || statusFilter || barangayFilter || typeFilter)
 
   const statusCounts = Object.fromEntries(
-    Object.keys(STATUS_CONFIG).map(k => [k, sites.filter(s => s.status === k).length])
+    Object.keys(STATUS_CONFIG).map(k => [k, displayedSites.filter(s => s.status === k).length])
   )
 
   if (loading) return <SidebarLayout><div className="flex items-center justify-center h-64"><LoadingSpinner /></div></SidebarLayout>
@@ -78,7 +75,7 @@ export default function SitesPage() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Restoration Sites</h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              {sites.length} site{sites.length !== 1 ? 's' : ''} across Gloria, Oriental Mindoro
+              {displayedSites.length} site{displayedSites.length !== 1 ? 's' : ''} across Gloria, Oriental Mindoro
             </p>
           </div>
           {user?.role === 'menro' && (
@@ -118,25 +115,28 @@ export default function SitesPage() {
           <div className="w-px bg-gray-200 self-stretch mx-1" />
 
           {/* Site type filter chips */}
-          {Object.entries(SITE_TYPE_CONFIG).map(([key, cfg]) => (
-            <button
-              key={key}
-              onClick={() => setTypeFilter(typeFilter === key ? '' : key)}
-              className={cn(
-                'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all duration-150',
-                typeFilter === key ? 'shadow-sm scale-[1.02]' : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300'
-              )}
-              style={typeFilter === key ? { background: cfg.bg, borderColor: cfg.border, color: cfg.text } : {}}
-            >
-              {cfg.label}
-              <span className={cn(
-                'ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold',
-                typeFilter === key ? 'bg-white/60' : 'bg-gray-100 text-gray-500'
-              )}>
-                {sites.filter(s => (s.site_type ?? 'planting_site') === key).length}
-              </span>
-            </button>
-          ))}
+          {SITE_TYPE_OPTIONS.map(({ value, label }) => {
+            const cfg = SITE_TYPE_CONFIG[value]
+            return (
+              <button
+                key={value}
+                onClick={() => setTypeFilter(typeFilter === value ? '' : value)}
+                className={cn(
+                  'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all duration-150',
+                  typeFilter === value ? 'shadow-sm scale-[1.02]' : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300'
+                )}
+                style={typeFilter === value ? { background: cfg.badgeBg, borderColor: cfg.border, color: cfg.badgeText } : {}}
+              >
+                {cfg.marker} {label}
+                <span className={cn(
+                  'ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold',
+                  typeFilter === value ? 'bg-white/60' : 'bg-gray-100 text-gray-500'
+                )}>
+                  {displayedSites.filter(s => s.site_type === value).length}
+                </span>
+              </button>
+            )
+          })}
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-5 py-4 flex flex-wrap items-center gap-3 reveal">
@@ -228,13 +228,13 @@ export default function SitesPage() {
                   </div>
                   {/* Site type badge */}
                   {(() => {
-                    const tCfg = SITE_TYPE_CONFIG[site.site_type ?? 'planting_site'] ?? SITE_TYPE_CONFIG.planting_site
+                    const tCfg = SITE_TYPE_CONFIG[site.site_type ?? 'planting_site']
                     return (
                       <span
                         className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border self-start"
-                        style={{ background: tCfg.bg, color: tCfg.text, borderColor: tCfg.border }}
+                        style={{ background: tCfg.badgeBg, color: tCfg.badgeText, borderColor: tCfg.border }}
                       >
-                        {tCfg.label}
+                        {tCfg.marker} {tCfg.label}
                       </span>
                     )
                   })()}

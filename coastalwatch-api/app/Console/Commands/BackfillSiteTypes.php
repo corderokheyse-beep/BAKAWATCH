@@ -15,22 +15,26 @@ use Illuminate\Support\Facades\DB;
 class BackfillSiteTypes extends Command
 {
     protected $signature   = 'sites:backfill-types';
-    protected $description = 'Back-fill site_type for Maragooc/Guimbonan (mangrove_area) and planting barangays';
+    protected $description = 'Back-fill mangrove protected, planting, and identified-area site types';
 
     public function handle(): int
     {
+        $protected = DB::table('restoration_sites')
+            ->whereIn('barangay', ['Balete', 'Sta. Theresa'])
+            ->whereNull('deleted_at')
+            ->update(['site_type' => 'protected_area']);
+
         $mangrove = DB::table('restoration_sites')
             ->whereIn('barangay', ['Maragooc', 'Guimbonan'])
             ->whereNull('deleted_at')
-            ->update(['site_type' => 'mangrove_area']);
+            ->update(['site_type' => 'identified_mangrove_area']);
 
         $planting = DB::table('restoration_sites')
-            ->whereIn('barangay', ['Tambong', 'Balete', 'Sta. Theresa', 'Agsalin',
-                                   'San Antonio', 'Kawit', 'Lucio Laurel'])
+            ->whereIn('barangay', ['Tambong', 'Agsalin', 'San Antonio', 'Kawit', 'Lucio Laurel'])
             ->whereNull('deleted_at')
             ->update(['site_type' => 'planting_site']);
 
-        $this->info("Updated: {$mangrove} mangrove areas, {$planting} planting sites.");
+        $this->info("Updated: {$protected} protected areas, {$planting} planting sites, {$mangrove} identified mangrove areas.");
 
         // Show current state for verification
         $rows = DB::table('restoration_sites')

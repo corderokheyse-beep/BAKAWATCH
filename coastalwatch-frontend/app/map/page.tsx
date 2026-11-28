@@ -12,9 +12,10 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import MonitoringTimeline from '@/components/reports/MonitoringTimeline'
 import api from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
-import type { Report, RestorationSite, ReportCategory } from '@/lib/types'
+import type { Report, RestorationSite, ReportCategory, SiteType } from '@/lib/types'
 import { formatDate, CATEGORY_ICONS, cn, resolveImageUrl, getReportPhotoUrls } from '@/lib/utils'
 import { downloadReportPdf, downloadSitePdf, downloadMapDataPdf } from '@/lib/map-report-pdf'
+import { getDisplayedMangroveSites, SITE_TYPE_CONFIG, SITE_TYPE_OPTIONS } from '@/lib/mangrove-sites'
 import toast from 'react-hot-toast'
 import {
   Filter, X, RefreshCw, MapPin, Clock, CheckCircle,
@@ -147,6 +148,7 @@ function MapPageInner() {
 
   const [reports, setReports]   = useState<Report[]>([])
   const [sites, setSites]       = useState<RestorationSite[]>([])
+  const [siteTypeFilter, setSiteTypeFilter] = useState<SiteType | ''>('')
   const [loading, setLoading]   = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
@@ -241,9 +243,20 @@ function MapPageInner() {
     under_review: reports.filter(r => r.status === 'under_review').length,
   }
 
+  const displayedSites = getDisplayedMangroveSites(sites)
+  const visibleSites = siteTypeFilter
+    ? displayedSites.filter(site => site.site_type === siteTypeFilter)
+    : displayedSites
   const siteCounts = Object.fromEntries(
-    Object.keys(SITE_STATUS_CONFIG).map(k => [k, sites.filter(s => s.status === k).length])
+    Object.keys(SITE_STATUS_CONFIG).map(k => [k, displayedSites.filter(s => s.status === k).length])
   )
+
+  useEffect(() => {
+    if (selectedSite && siteTypeFilter && selectedSite.site_type !== siteTypeFilter) {
+      setSelectedSite(null)
+      setPanelMode(null)
+    }
+  }, [selectedSite, siteTypeFilter])
 
   // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Handlers ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
   async function handleReportClick(r: Report) {
@@ -336,7 +349,7 @@ function MapPageInner() {
                 Live Map
               </h1>
               <p className="text-xs text-gray-400 leading-tight mt-0.5">
-                Gloria, Oriental Mindoro · {filteredReports.length} reports · {sites.length} sites
+                Gloria, Oriental Mindoro · {filteredReports.length} reports · {visibleSites.length} sites
                 {lastUpdated && (
                   <span className="ml-2 text-gray-300">
                     · Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -376,6 +389,24 @@ function MapPageInner() {
               </select>
             </div>
 
+            {/* Mangrove site type filter */}
+            <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5">
+              <TreePine className="w-3.5 h-3.5 text-gray-400" />
+              <select
+                aria-label="Mangrove site type"
+                value={siteTypeFilter}
+                onChange={e => setSiteTypeFilter(e.target.value as SiteType | '')}
+                className="text-xs text-gray-700 bg-transparent outline-none"
+              >
+                <option value="">All mangrove sites ({displayedSites.length})</option>
+                {SITE_TYPE_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label} ({displayedSites.filter(site => site.site_type === option.value).length})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Toggles */}
             <label className="flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer select-none bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5">
               <input type="checkbox" checked={filters.showSites}
@@ -406,12 +437,12 @@ function MapPageInner() {
               Refresh
             </button>
 
-            {/* Download map data (MENRO/admin/staff) — all sites + visible reports */}
+            {/* Download map data (MENRO/admin/staff) — displayed sites + visible reports */}
             {canDownload && (
               <button
-                onClick={() => handleDownloadMap(sites, filteredReports)}
+                onClick={() => handleDownloadMap(visibleSites, filteredReports)}
                 disabled={downloading !== null}
-                title="Download all map data (sites + reports) as a PDF report"
+                title="Download displayed site data and visible reports as a PDF report"
                 className="flex items-center gap-1.5 text-xs font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl px-3 py-1.5 transition-colors disabled:opacity-60"
               >
                 {downloading === 'map'
@@ -435,7 +466,7 @@ function MapPageInner() {
             ) : (
               <CoastalMapView
                 reports={filteredReports}
-                sites={sites}
+                sites={visibleSites}
                 height="100%"
                 showBarangays={filters.showBarangays}
                 showSites={filters.showSites}
@@ -529,15 +560,29 @@ function MapPageInner() {
               <div className="border-t border-gray-100 pt-2">
                 <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-1.5">Site Type</p>
                 <div className="space-y-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm leading-none">🌱</span>
-                    <span className="text-gray-800 font-medium">Planting Site</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm leading-none">🌳</span>
-                    <span className="text-gray-800 font-medium">Mangrove Area</span>
-                    <span className="ml-1 inline-block w-3 h-3 rounded-full border-2 border-dashed border-[#0e7490]" />
-                  </div>
+                  {SITE_TYPE_OPTIONS.map(option => {
+                    const cfg = SITE_TYPE_CONFIG[option.value]
+                    return (
+                      <div key={option.value} className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 border-2 text-[10px]"
+                            style={{
+                              background: cfg.badgeBg,
+                              borderColor: cfg.ringColor,
+                              borderStyle: cfg.ringPattern ? 'dashed' : 'solid',
+                            }}
+                          >
+                            {cfg.marker}
+                          </span>
+                          <span className="text-gray-800 font-medium">{option.label}</span>
+                        </div>
+                        <span className="font-bold tabular-nums" style={{ color: cfg.ringColor }}>
+                          {displayedSites.filter(site => site.site_type === option.value).length}
+                        </span>
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
 

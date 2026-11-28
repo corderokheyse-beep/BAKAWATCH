@@ -7,10 +7,9 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Adds a site_type column to restoration_sites to distinguish between:
- *   - planting_site  : active mangrove planting / restoration areas
- *                      (Tambong, Balete, Sta. Theresa, Agsalin)
- *   - mangrove_area  : identified existing natural mangrove zones
- *                      (Maragooc, Guimbonan)
+ *   - protected_area          : protected mangrove areas (Balete, Sta. Theresa)
+ *   - planting_site           : planting sites (Tambong, Agsalin)
+ *   - identified_mangrove_area: identified natural mangrove areas (Maragooc, Guimbonan)
  *
  * Defaults to 'planting_site' so existing records remain valid.
  * Back-fills known Gloria barangay sites to their correct type.
@@ -23,14 +22,18 @@ return new class extends Migration
             $table->string('site_type', 30)->default('planting_site')->after('status');
         });
 
-        // Back-fill the two natural mangrove area sites
+        // Back-fill the two identified natural mangrove area sites.
         $mangroveAreas = ['Maragooc', 'Guimbonan'];
         DB::table('restoration_sites')
             ->whereIn('barangay', $mangroveAreas)
-            ->update(['site_type' => 'mangrove_area']);
+            ->update(['site_type' => 'identified_mangrove_area']);
 
-        // Explicitly mark the four planting sites
-        $plantingSites = ['Tambong', 'Balete', 'Sta. Theresa', 'Agsalin'];
+        // Explicitly classify the protected and planting sites.
+        DB::table('restoration_sites')
+            ->whereIn('barangay', ['Balete', 'Sta. Theresa'])
+            ->update(['site_type' => 'protected_area']);
+
+        $plantingSites = ['Tambong', 'Agsalin'];
         DB::table('restoration_sites')
             ->whereIn('barangay', $plantingSites)
             ->update(['site_type' => 'planting_site']);
