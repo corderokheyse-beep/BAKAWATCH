@@ -165,9 +165,11 @@ export default function DashboardPage() {
             <p className="page-subtitle">Gloria, Oriental Mindoro — Mangrove Monitoring Overview</p>
           </div>
           {user && (
-            <Link href="/reports/new" className="btn-primary text-sm">
-              <Plus className="w-4 h-4" /> Report Threat
-            </Link>
+            <div className="hidden md:block">
+              <Link href="/reports/new" className="btn-primary text-sm">
+                <Plus className="w-4 h-4" /> Report Threat
+              </Link>
+            </div>
           )}
         </div>
 
@@ -538,7 +540,7 @@ export default function DashboardPage() {
                   </div>
                   <p className="text-sm font-semibold text-gray-700 mb-1">No reports yet</p>
                   <p className="text-xs text-gray-400 mb-4">Report a threat or follow up on an existing report</p>
-                  <Link href="/reports/new" className="btn-primary text-xs px-4 py-2">Report Threat</Link>
+                  <Link href="/reports/new" className="btn-primary text-xs px-4 py-2 hidden md:inline-flex">Report Threat</Link>
                 </div>
               ) : (
                 <div className="space-y-1">
