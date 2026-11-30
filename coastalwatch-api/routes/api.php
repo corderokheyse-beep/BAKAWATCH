@@ -67,6 +67,7 @@ Route::get('/public/stats', [PublicStatsController::class, 'index']);
 // ── One-time production setup (secret-key protected, no auth required) ──────
 Route::post('/setup/fix-roles',       [SetupController::class, 'fixRoles']);
 Route::post('/setup/run-migrations',  [SetupController::class, 'runMigrations']);
+Route::post('/setup/seed-inventory',   [SetupController::class, 'seedInventory']);
 
 // ── Data migration endpoints (export from old, import to new) ────────────────
 Route::post('/migration/export',           [DataMigrationController::class, 'export']);
@@ -390,3 +391,4 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/admin/integrations/import-csv', [IntegrationController::class, 'importCsv']);
     });
 });
+

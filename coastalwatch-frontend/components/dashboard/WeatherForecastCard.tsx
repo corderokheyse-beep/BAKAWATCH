@@ -15,10 +15,7 @@ import { Line } from 'react-chartjs-2'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip)
 
-// Gloria, Oriental Mindoro coordinates (used by the server-side proxy route)
-
-// ── Tide types & helpers ───────────────────────────────────────────────────
-// ── Marine conditions types & helpers ─────────────────────────────────────
+// ── Marine / Coastal types & helpers ──────────────────────────────────────────
 interface WaveEvent { time: string; height: number; type: 'peak' | 'trough' }
 interface MarineState {
   currentWaveHeight: number
@@ -28,11 +25,10 @@ interface MarineState {
   nextTrough:  WaveEvent | null
   todayEvents: WaveEvent[]
   fetchedAt:   Date
-  // Chart data — 24-hour window
-  chartLabels:   string[]   // hour labels e.g. "2 AM"
-  chartHeights:  number[]   // wave_height values
-  chartNowIndex: number     // index of current hour for the "now" line
-  allEvents:     WaveEvent[] // all extremes across 48 h for dot annotations
+  chartLabels:   string[]
+  chartHeights:  number[]
+  chartNowIndex: number
+  allEvents:     WaveEvent[]
 }
 
 function fmtTideTime(isoHour: string): string {
@@ -85,61 +81,43 @@ function parseTideResponse(raw: {
     if (time[i].startsWith(nowHour)) { currentIndex = i; break }
   }
 
-  const currentWaveHeight       = wave_height[currentIndex] ?? 0
-  const prevWaveHeight          = wave_height[Math.max(0, currentIndex - 1)] ?? currentWaveHeight
-  const currentCurrentVelocity  = ocean_current_velocity[currentIndex] ?? 0
-
+  const currentWaveHeight      = wave_height[currentIndex] ?? 0
+  const prevWaveHeight         = wave_height[Math.max(0, currentIndex - 1)] ?? currentWaveHeight
+  const currentCurrentVelocity = ocean_current_velocity[currentIndex] ?? 0
   const trend: MarineState['trend'] =
     currentWaveHeight > prevWaveHeight + 0.05 ? 'increasing'
     : currentWaveHeight < prevWaveHeight - 0.05 ? 'decreasing' : 'steady'
 
-  const allEvents = detectWaveExtremes(time, wave_height)
-  const todayStr  = new Intl.DateTimeFormat('sv-SE', {
+  const allEvents   = detectWaveExtremes(time, wave_height)
+  const todayStr    = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(now)
-
   const todayEvents  = allEvents.filter(e => e.time.startsWith(todayStr))
   const nowMs        = now.getTime()
   const futureEvents = allEvents.filter(e => new Date(e.time + ':00+08:00').getTime() > nowMs)
   const nextPeak     = futureEvents.find(e => e.type === 'peak')   ?? null
   const nextTrough   = futureEvents.find(e => e.type === 'trough') ?? null
 
-  // Build 24-hour chart window: start 2 hours before now, end 22 hours after
-  const chartStart = Math.max(0, currentIndex - 2)
-  const chartEnd   = Math.min(time.length - 1, chartStart + 23)
+  const chartStart    = Math.max(0, currentIndex - 2)
+  const chartEnd      = Math.min(time.length - 1, chartStart + 23)
   const slicedTime    = time.slice(chartStart, chartEnd + 1)
   const slicedHeights = wave_height.slice(chartStart, chartEnd + 1)
-
-  const chartLabels = slicedTime.map(t => {
+  const chartLabels   = slicedTime.map(t => {
     const h = parseInt(t.slice(11, 13), 10)
     return h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`
   })
 
   return {
-    currentWaveHeight,
-    currentCurrentVelocity,
-    trend,
-    nextPeak,
-    nextTrough,
-    todayEvents,
-    fetchedAt:    now,
-    chartLabels,
-    chartHeights: slicedHeights,
-    chartNowIndex: currentIndex - chartStart,
-    allEvents,
+    currentWaveHeight, currentCurrentVelocity, trend, nextPeak, nextTrough,
+    todayEvents, fetchedAt: now,
+    chartLabels, chartHeights: slicedHeights,
+    chartNowIndex: currentIndex - chartStart, allEvents,
   }
 }
 
-// ── WaveChart: TidesChart-style area chart ────────────────────────────────
-interface WaveChartProps {
-  labels:   string[]
-  heights:  number[]
-  nowIndex: number
-  events:   WaveEvent[]
-}
+// ── WaveChart ─────────────────────────────────────────────────────────────────
+interface WaveChartProps { labels: string[]; heights: number[]; nowIndex: number; events: WaveEvent[] }
 
-// Custom Chart.js plugin: draws the vertical red "now" line and
-// peak/trough dots with time labels — matching the reference image style.
 function makeNowLinePlugin(heights: number[]): Plugin<'line'> {
   return {
     id: 'nowLine',
@@ -148,8 +126,6 @@ function makeNowLinePlugin(heights: number[]): Plugin<'line'> {
       const nowIdx = (opts.nowIndex as number) ?? 0
       const events = (opts.events as WaveEvent[]) ?? []
       const labels = (opts.labels as string[]) ?? []
-
-      // Vertical red "now" line
       const x = scales.x.getPixelForValue(nowIdx)
       if (x >= chartArea.left && x <= chartArea.right) {
         ctx.save()
@@ -162,22 +138,16 @@ function makeNowLinePlugin(heights: number[]): Plugin<'line'> {
         ctx.stroke()
         ctx.restore()
       }
-
-      // Peak/trough dots + time labels
       events.forEach(ev => {
         const h = parseInt(ev.time.slice(11, 13), 10)
         const lbl = h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`
         const sliceIdx = labels.indexOf(lbl)
         if (sliceIdx < 0) return
-
         const ex = scales.x.getPixelForValue(sliceIdx)
         const ey = scales.y.getPixelForValue(heights[sliceIdx] ?? ev.height)
         if (!ex || !ey) return
-
-        // Skip dots that fall outside the chart draw area
         if (ex < chartArea.left || ex > chartArea.right) return
         if (ey < chartArea.top  || ey > chartArea.bottom) return
-
         const isPeak = ev.type === 'peak'
         ctx.save()
         ctx.beginPath()
@@ -187,20 +157,15 @@ function makeNowLinePlugin(heights: number[]): Plugin<'line'> {
         ctx.lineWidth   = 1.5
         ctx.fill()
         ctx.stroke()
-
         const timeStr = new Intl.DateTimeFormat('en-PH', {
           timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true,
         }).format(new Date(ev.time + ':00+08:00'))
         ctx.fillStyle = isPeak ? '#1d4ed8' : '#dc2626'
         ctx.font      = 'bold 9px Inter, system-ui, sans-serif'
         ctx.textAlign = 'center'
-        // Measure text to clamp label within chart area
-        const textW   = ctx.measureText(timeStr).width
-        const clampedX = Math.min(
-          Math.max(ex, chartArea.left  + textW / 2 + 2),
-          chartArea.right - textW / 2 - 2,
-        )
-        const labelY = isPeak
+        const textW    = ctx.measureText(timeStr).width
+        const clampedX = Math.min(Math.max(ex, chartArea.left + textW / 2 + 2), chartArea.right - textW / 2 - 2)
+        const labelY   = isPeak
           ? Math.max(chartArea.top + 10, ey - 10)
           : Math.min(chartArea.bottom - 4, ey + 16)
         ctx.fillText(timeStr, clampedX, labelY)
@@ -213,249 +178,168 @@ function makeNowLinePlugin(heights: number[]): Plugin<'line'> {
 function WaveChart({ labels, heights, nowIndex, events }: WaveChartProps) {
   const plugin = makeNowLinePlugin(heights)
   const maxH   = Math.max(...heights, 0.5)
-
   const data = {
     labels,
-    datasets: [
-      {
-        data:            heights,
-        fill:            true,
-        tension:         0.4,
-        borderColor:     '#3b82f6',
-        borderWidth:     2,
-        backgroundColor: (ctx: { chart: ChartJS }) => {
-          const { chartArea } = ctx.chart
-          if (!chartArea) return 'rgba(59,130,246,0.25)'
-          const grad = ctx.chart.ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom)
-          grad.addColorStop(0,   'rgba(59,130,246,0.45)')
-          grad.addColorStop(0.6, 'rgba(96,165,250,0.25)')
-          grad.addColorStop(1,   'rgba(186,230,253,0.05)')
-          return grad
-        },
-        pointRadius:      0,
-        pointHoverRadius: 0,
+    datasets: [{
+      data: heights, fill: true, tension: 0.4,
+      borderColor: '#3b82f6', borderWidth: 2,
+      backgroundColor: (ctx: { chart: ChartJS }) => {
+        const { chartArea } = ctx.chart
+        if (!chartArea) return 'rgba(59,130,246,0.25)'
+        const grad = ctx.chart.ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom)
+        grad.addColorStop(0,   'rgba(59,130,246,0.45)')
+        grad.addColorStop(0.6, 'rgba(96,165,250,0.25)')
+        grad.addColorStop(1,   'rgba(186,230,253,0.05)')
+        return grad
       },
-    ],
+      pointRadius: 0, pointHoverRadius: 0,
+    }],
   }
-
   const options: ChartOptions<'line'> = {
-    responsive:          true,
-    maintainAspectRatio: false,
-    animation:           false,
-    plugins: {
-      legend:  { display: false },
-      tooltip: {
-        callbacks: {
-          label: ctx => ` ${(ctx.parsed.y as number).toFixed(2)} m`,
-        },
-      },
-    },
+    responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${(ctx.parsed.y as number).toFixed(2)} m` } } },
     scales: {
-      x: {
-        ticks: {
-          font: { size: 8 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, color: '#9ca3af',
-        },
-        grid:   { display: false },
-        border: { display: false },
-      },
-      y: {
-        min:  0,
-        max:  Math.ceil(maxH * 10 + 2) / 10,
-        ticks: {
-          font: { size: 9 }, callback: v => `${(v as number).toFixed(1)} m`, color: '#9ca3af', count: 4,
-        },
-        grid:   { color: 'rgba(0,0,0,0.05)' },
-        border: { display: false },
-      },
+      x: { ticks: { font: { size: 8 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, color: '#9ca3af' }, grid: { display: false }, border: { display: false } },
+      y: { min: 0, max: Math.ceil(maxH * 10 + 2) / 10, ticks: { font: { size: 9 }, callback: v => `${(v as number).toFixed(1)} m`, color: '#9ca3af', count: 4 }, grid: { color: 'rgba(0,0,0,0.05)' }, border: { display: false } },
     },
   }
-
-  // Pass dynamic data into the plugin via its options key
-  ;(options as Record<string, unknown>).plugins = {
-    ...(options.plugins as object),
-    nowLine: { nowIndex, events, labels },
-  }
-
+  ;(options as Record<string, unknown>).plugins = { ...(options.plugins as object), nowLine: { nowIndex, events, labels } }
   return (
     <div className="mt-3 rounded-xl bg-white/80 border border-blue-100 px-3 pt-3 pb-2">
       <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">
-        24-Hour Wave Height Chart · Gloria, Oriental Mindoro
+        24-Hour Wave Height · Gloria, Oriental Mindoro
       </p>
-      <div className="relative h-36 sm:h-40">
+      <div className="relative h-32">
         <Line data={data} options={options} plugins={[plugin]} />
       </div>
       <div className="flex items-center gap-4 mt-1.5 text-[10px] text-gray-400">
-        <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-0.5 bg-red-400 rounded" /> Now
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block w-2 h-2 rounded-full bg-blue-500" /> Peak
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block w-2 h-2 rounded-full bg-red-400" /> Calm
-        </span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-0.5 bg-red-400 rounded" /> Now</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-blue-500" /> Peak</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-red-400" /> Trough</span>
       </div>
     </div>
   )
 }
 
-// ── MarineSection: embedded inside WeatherForecastCard ───────────────────────
-function TideSection() {
-  const [marine, setMarine]           = useState<MarineState | null>(null)
-  const [tideError, setTideError]     = useState('')
+// ── Coastal Conditions (collapsed inline panel) ───────────────────────────────
+function CoastalPanel() {
+  const [marine, setMarine]   = useState<MarineState | null>(null)
+  const [error, setError]     = useState('')
   const [tideLoading, setTideLoading] = useState(true)
-  const [tideRefreshing, setTideRefreshing] = useState(false)
+  const [refreshing, setRefreshing]   = useState(false)
+  const [showChart, setShowChart]     = useState(false)
   const nowRef = useRef(new Date())
 
-  const loadTides = useCallback(async (manual = false) => {
-    if (manual) setTideRefreshing(true)
+  const load = useCallback(async (manual = false) => {
+    if (manual) setRefreshing(true)
     else setTideLoading(true)
-    setTideError('')
+    setError('')
     nowRef.current = new Date()
     try {
       const res = await fetch('/api/tides', { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        throw new Error(body?.error ?? `HTTP ${res.status}`)
-      }
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b?.error ?? `HTTP ${res.status}`) }
       setMarine(parseTideResponse(await res.json()))
     } catch (err) {
-      setTideError(err instanceof Error ? err.message : String(err))
+      setError(err instanceof Error ? err.message : String(err))
     } finally {
       setTideLoading(false)
-      setTideRefreshing(false)
+      setRefreshing(false)
     }
   }, [])
 
   useEffect(() => {
-    void loadTides()
-    const t = setInterval(() => void loadTides(true), 30 * 60 * 1000)
+    void load()
+    const t = setInterval(() => void load(true), 30 * 60 * 1000)
     return () => clearInterval(t)
-  }, [loadTides])
+  }, [load])
+
+  if (tideLoading) return <div className="h-6 w-32 animate-pulse rounded bg-sky-100/80" />
+
+  if (error) return (
+    <span className="inline-flex items-center gap-1 text-[11px] text-amber-700">
+      <Info className="h-3 w-3" /> Coastal data unavailable
+    </span>
+  )
+
+  if (!marine) return null
+
+  const condLabel = seaConditionLabel(marine.currentWaveHeight)
+  const condColor =
+    marine.currentWaveHeight < 0.5 ? 'text-green-700 bg-green-50 border-green-200'
+    : marine.currentWaveHeight < 1.25 ? 'text-amber-700 bg-amber-50 border-amber-200'
+    : 'text-red-700 bg-red-50 border-red-200'
 
   return (
-    <div className="mt-4 pt-4 border-t border-sky-100">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
-            <Waves className="h-3.5 w-3.5" />
-          </div>
-          <span className="text-sm font-bold text-gray-900">Coastal Conditions</span>
-          <span className="text-xs text-gray-400">· Gloria, Oriental Mindoro</span>
+    <div className="mt-2 border-t border-sky-100 pt-2">
+      {/* Compact summary row */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div className="flex items-center gap-1.5">
+          <Waves className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+          <span className="text-xs font-semibold text-gray-700">Coastal</span>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadTides(true)}
-          disabled={tideLoading || tideRefreshing}
-          className="inline-flex h-7 items-center gap-1 rounded-lg border border-blue-100 bg-white px-2 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50 transition"
-        >
-          <RefreshCw className={`h-3 w-3 ${tideRefreshing ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+
+        <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${condColor}`}>
+          {condLabel} · {marine.currentWaveHeight.toFixed(2)} m
+        </span>
+
+        <span className={`inline-flex items-center gap-0.5 text-[11px] font-semibold ${
+          marine.trend === 'increasing' ? 'text-blue-600' : marine.trend === 'decreasing' ? 'text-green-600' : 'text-gray-500'
+        }`}>
+          {marine.trend === 'increasing'
+            ? <><ArrowUp className="h-3 w-3" />Building</>
+            : marine.trend === 'decreasing'
+              ? <><ArrowDown className="h-3 w-3" />Calming</>
+              : 'Steady'}
+        </span>
+
+        <span className="text-[11px] text-gray-500">
+          Current {marine.currentCurrentVelocity.toFixed(1)} km/h
+        </span>
+
+        {marine.nextTrough && (
+          <span className="text-[11px] text-gray-500">
+            Calmer in <span className="font-semibold text-gray-700">{tideCountdown(nowRef.current, marine.nextTrough.time)}</span>
+          </span>
+        )}
+
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setShowChart(v => !v)}
+            className="inline-flex h-6 items-center gap-0.5 rounded-md px-2 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 transition"
+          >
+            {showChart ? <><ChevronUp className="h-3 w-3" />Hide chart</> : <><ChevronDown className="h-3 w-3" />Wave chart</>}
+          </button>
+          <button
+            type="button"
+            onClick={() => void load(true)}
+            disabled={refreshing}
+            className="inline-flex h-6 items-center gap-0.5 rounded-md border border-sky-100 bg-white px-2 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-50 transition"
+          >
+            <RefreshCw className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
 
-      {tideLoading && (
-        <div className="h-16 animate-pulse rounded-xl bg-blue-100/60" />
-      )}
-
-      {!tideLoading && tideError && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <p>Marine data unavailable ({tideError}). Click Refresh.</p>
-        </div>
-      )}
-
-      {!tideLoading && !tideError && marine && (
+      {/* Expandable wave chart */}
+      {showChart && (
         <>
-        <div className="grid gap-3 sm:grid-cols-2">
-
-          {/* Current conditions */}
-          <div className="rounded-xl bg-white/80 border border-blue-100 px-3 py-2.5">
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Current Sea State</p>
-            <div className="flex items-end gap-2 mb-2">
-              <p className="text-2xl font-extrabold text-blue-900 leading-none">
-                {marine.currentWaveHeight.toFixed(2)}
-                <span className="text-sm font-semibold text-blue-400 ml-0.5">m</span>
-              </p>
-              <span className={`inline-flex items-center gap-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded-full mb-0.5 ${
-                marine.trend === 'increasing' ? 'bg-blue-100 text-blue-700'
-                : marine.trend === 'decreasing' ? 'bg-green-100 text-green-700'
-                : 'bg-gray-100 text-gray-500'
-              }`}>
-                {marine.trend === 'increasing'
-                  ? <><ArrowUp className="w-2.5 h-2.5" /> Building</>
-                  : marine.trend === 'decreasing'
-                    ? <><ArrowDown className="w-2.5 h-2.5" /> Calming</>
-                    : 'Steady'}
-              </span>
-            </div>
-            <p className="text-xs font-semibold text-blue-700 mb-1">
-              {seaConditionLabel(marine.currentWaveHeight)} waves
-            </p>
-            <p className="text-[11px] text-gray-500">
-              Current: <span className="font-semibold">{marine.currentCurrentVelocity.toFixed(1)} km/h</span>
-            </p>
-            <div className="mt-2 space-y-0.5">
-              {marine.nextTrough && (
-                <p className="text-[11px] text-gray-600">
-                  Calmer in <span className="font-semibold">{tideCountdown(nowRef.current, marine.nextTrough.time)}</span>
-                  <span className="text-gray-400"> · {marine.nextTrough.height.toFixed(2)} m</span>
-                </p>
-              )}
-              {marine.nextPeak && (
-                <p className="text-[11px] text-gray-600">
-                  Peak in <span className="font-semibold">{tideCountdown(nowRef.current, marine.nextPeak.time)}</span>
-                  <span className="text-gray-400"> · {marine.nextPeak.height.toFixed(2)} m</span>
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Today's wave events */}
-          <div className="rounded-xl bg-white/80 border border-blue-100 px-3 py-2.5">
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Today's Wave Pattern</p>
-            {marine.todayEvents.length === 0
-              ? <p className="text-xs text-gray-400 italic">No significant changes.</p>
-              : (
-                <div className="space-y-1">
-                  {marine.todayEvents.slice(0, 4).map((ev, i) => (
-                    <div key={i} className="flex items-center justify-between gap-1">
-                      <span className={`flex items-center gap-1 text-[11px] font-semibold ${
-                        ev.type === 'peak' ? 'text-blue-700' : 'text-green-700'
-                      }`}>
-                        {ev.type === 'peak'
-                          ? <ArrowUp className="w-3 h-3" />
-                          : <ArrowDown className="w-3 h-3" />}
-                        {ev.type === 'peak' ? 'Peak' : 'Calm'}
-                      </span>
-                      <span className="text-[11px] text-gray-500 tabular-nums">{fmtTideTime(ev.time)}</span>
-                      <span className="text-[11px] font-bold text-gray-800 tabular-nums">{ev.height.toFixed(2)} m</span>
-                    </div>
-                  ))}
-                </div>
-              )
-            }
-          </div>
-        </div>
-
-        {/* ── Wave height chart (TidesChart style) ── */}
-        <WaveChart
-          labels={marine.chartLabels}
-          heights={marine.chartHeights}
-          nowIndex={marine.chartNowIndex}
-          events={marine.allEvents}
-        />
+          <WaveChart
+            labels={marine.chartLabels}
+            heights={marine.chartHeights}
+            nowIndex={marine.chartNowIndex}
+            events={marine.allEvents}
+          />
+          <p className="mt-1 text-[10px] text-gray-400">
+            Wave data · Open-Meteo Marine API (ECMWF). For planning only — not for navigation.
+          </p>
         </>
       )}
-
-      <p className="mt-2 text-[10px] text-gray-400">
-        Wave data by Open-Meteo Marine API (ECMWF). For field planning only — not for navigation.
-      </p>
     </div>
   )
 }
 
+// ── Weather types ─────────────────────────────────────────────────────────────
 interface CurrentWeather {
   time: string
   temperature_2m: number
@@ -574,7 +458,8 @@ function WeatherIcon({ code, isDay = true, className = 'h-5 w-5' }: {
   if (code == null) return <Cloud className={className} />
   if (code === 0) return isDay ? <Sun className={className} /> : <Cloud className={className} />
   if (code <= 2) return <CloudSun className={className} />
-  if (code === 3 || code === 45 || code === 48) return code === 3 ? <Cloud className={className} /> : <CloudFog className={className} />
+  if (code === 3) return <Cloud className={className} />
+  if (code === 45 || code === 48) return <CloudFog className={className} />
   if (code <= 57) return <CloudDrizzle className={className} />
   if (code <= 67 || (code >= 80 && code <= 82)) return <CloudRain className={className} />
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return <CloudSnow className={className} />
@@ -587,10 +472,11 @@ function formatForecastTime(value: string, timezone: string, options: Intl.DateT
   return new Intl.DateTimeFormat('en-PH', { timeZone: timezone, ...options }).format(new Date(timestamp))
 }
 
+// ── WeatherForecastCard (compact widget with expand) ──────────────────────────
 export default function WeatherForecastCard() {
   const [forecast, setForecast] = useState<WeatherForecast | null>(null)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [error, setError]       = useState('')
+  const [loading, setLoading]   = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [expanded, setExpanded] = useState(false)
 
@@ -598,26 +484,16 @@ export default function WeatherForecastCard() {
     if (manual) setRefreshing(true)
     else setLoading(true)
     setError('')
-
     try {
-      // Use the server-side proxy route (/api/weather) instead of calling
-      // Open-Meteo directly from the browser — the direct fetch was timing out
-      // in production because the client network couldn't reach api.open-meteo.com.
-      const response = await fetch('/api/weather', {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(15_000),
-      })
+      const response = await fetch('/api/weather', { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
       if (!response.ok) {
         const body = await response.json().catch(() => ({}))
         throw new Error(body?.error ?? `HTTP ${response.status}`)
       }
-      const data = await response.json() as OpenMeteoResponse
-      setForecast(normalizeForecast(data))
+      setForecast(normalizeForecast(await response.json() as OpenMeteoResponse))
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      setError(`Weather unavailable (${msg}). Click Refresh to try again.`)
+      setError(err instanceof Error ? err.message : String(err))
     }
-
     setLoading(false)
     setRefreshing(false)
   }, [])
@@ -629,151 +505,154 @@ export default function WeatherForecastCard() {
   }, [loadForecast])
 
   return (
-    <section className="card !p-4 sm:!p-5 overflow-hidden border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-cyan-50">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
-            <CloudSun className="h-4 w-4" />
+    <section className="rounded-xl border border-sky-100 bg-white px-4 py-3 shadow-sm">
+      {/* ── Compact header row ─────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+
+        {/* Icon + label */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+            <CloudSun className="h-3.5 w-3.5" />
           </div>
-          <div>
-            <h2 className="text-sm font-bold text-gray-900">Weather Forecast</h2>
-            <p className="text-xs text-gray-500">{forecast?.location ?? 'Gloria, Oriental Mindoro'}</p>
-          </div>
+          <span className="text-xs font-bold text-gray-700">Weather</span>
+          <span className="text-[11px] text-gray-400">Gloria, Or. Mindoro</span>
         </div>
-        <div className="flex items-center gap-2">
+
+        {/* Loading skeleton */}
+        {loading && <div className="h-5 w-28 animate-pulse rounded bg-sky-100" />}
+
+        {/* Error chip */}
+        {!loading && error && (
+          <span className="inline-flex items-center gap-1 text-[11px] text-amber-700">
+            <Info className="h-3 w-3" /> Unavailable
+          </span>
+        )}
+
+        {/* Current conditions inline */}
+        {!loading && !error && forecast && (
+          <>
+            <div className="flex items-center gap-2">
+              <WeatherIcon
+                code={forecast.current.weather_code}
+                isDay={forecast.current.is_day === 1}
+                className="h-5 w-5 text-sky-500 shrink-0"
+              />
+              <span className="text-sm font-bold text-gray-900">
+                {Math.round(forecast.current.temperature_2m)}°C
+              </span>
+              <span className="text-xs text-gray-500 hidden sm:inline">
+                {weatherDescription(forecast.current.weather_code)}
+              </span>
+            </div>
+
+            {/* Quick stat pills */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
+                <Droplets className="h-3 w-3 text-sky-400" />{forecast.current.relative_humidity_2m}%
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
+                <Wind className="h-3 w-3 text-teal-500" />{Math.round(forecast.current.wind_speed_10m)} km/h
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
+                <Thermometer className="h-3 w-3 text-orange-400" />Feels {Math.round(forecast.current.apparent_temperature)}°
+              </span>
+            </div>
+
+            {/* 5-day mini strip */}
+            <div className="flex items-center gap-1 ml-auto">
+              {forecast.daily.slice(0, 5).map((day, i) => (
+                <div key={day.date} className="flex flex-col items-center px-1.5 py-1 rounded-lg bg-sky-50/60 min-w-[36px]">
+                  <span className="text-[9px] font-semibold text-gray-400">
+                    {i === 0 ? 'Today' : formatForecastTime(day.date, forecast.timezone, { weekday: 'short' })}
+                  </span>
+                  <WeatherIcon code={day.weather_code} className="h-3.5 w-3.5 text-sky-500 my-0.5" />
+                  <span className="text-[10px] font-bold text-gray-700 leading-none">
+                    {day.temperature_max != null ? `${Math.round(day.temperature_max)}°` : '—'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Expand toggle + refresh */}
+        <div className="flex items-center gap-1 shrink-0">
           {forecast && (
             <button
               type="button"
-              onClick={() => setExpanded(value => !value)}
+              onClick={() => setExpanded(v => !v)}
               aria-expanded={expanded}
-              aria-controls="weather-forecast-details"
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-sky-800 transition hover:bg-sky-100"
+              className="inline-flex h-7 items-center gap-0.5 rounded-lg px-2 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 transition"
             >
-              {expanded ? 'Less' : 'Hourly details'}
-              {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              {expanded ? <><ChevronUp className="h-3.5 w-3.5" />Less</> : <><ChevronDown className="h-3.5 w-3.5" />Details</>}
             </button>
           )}
           <button
             type="button"
             onClick={() => void loadForecast(true)}
             disabled={loading || refreshing}
-            aria-label="Refresh weather forecast"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-100 bg-white px-2.5 text-xs font-semibold text-sky-800 transition hover:bg-sky-50 disabled:opacity-50"
+            aria-label="Refresh weather"
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-sky-100 bg-white px-2 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-50 transition"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
+            <RefreshCw className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
-      {loading ? (
-        <div className="mt-3 h-16 animate-pulse rounded-xl bg-sky-100/70" aria-label="Loading weather forecast" />
-      ) : error ? (
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>{error}</p>
-        </div>
-      ) : forecast && (
-        <>
-          <div className="mt-3 grid gap-3 md:grid-cols-[minmax(180px,0.8fr)_2fr]">
-            <div className="flex min-w-0 items-center gap-3 rounded-xl bg-white/80 px-3 py-2">
-              <WeatherIcon code={forecast.current.weather_code} isDay={forecast.current.is_day === 1} className="h-9 w-9 shrink-0 text-sky-600" />
-              <div className="flex items-baseline gap-2">
-                <p className="text-3xl font-bold leading-none text-sky-950">
-                  {Math.round(forecast.current.temperature_2m)}°
-                </p>
-                <p className="truncate text-xs font-medium text-gray-600">
-                  {weatherDescription(forecast.current.weather_code)}
-                </p>
-              </div>
-              <p className="ml-auto shrink-0 text-[11px] text-gray-500">
-                Feels {Math.round(forecast.current.apparent_temperature)}°
-              </p>
-            </div>
+      {/* ── Expanded details ───────────────────────────────────────────── */}
+      {expanded && forecast && (
+        <div id="weather-details" className="mt-3 space-y-3 border-t border-sky-100 pt-3">
 
-            <div className="grid grid-cols-5 gap-1.5">
-              {forecast.daily.map((day, index) => (
-                <div key={day.date} className="min-w-0 rounded-xl bg-white/80 px-1.5 py-2 text-center">
-                  <p className="text-[10px] font-semibold text-gray-500">
-                    {index === 0 ? 'Today' : formatForecastTime(day.date, forecast.timezone, { weekday: 'short' })}
+          {/* Current detail pills */}
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            <p className="flex items-center gap-1.5 rounded-lg bg-sky-50/70 px-3 py-2 text-xs text-gray-600">
+              <Thermometer className="h-3.5 w-3.5 shrink-0 text-orange-500" />
+              Feels {Math.round(forecast.current.apparent_temperature)}°C
+            </p>
+            <p className="flex items-center gap-1.5 rounded-lg bg-sky-50/70 px-3 py-2 text-xs text-gray-600">
+              <Droplets className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+              Humidity {forecast.current.relative_humidity_2m}%
+            </p>
+            <p className="flex items-center gap-1.5 rounded-lg bg-sky-50/70 px-3 py-2 text-xs text-gray-600">
+              <Wind className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+              Wind {Math.round(forecast.current.wind_speed_10m)} km/h
+            </p>
+            <p className="flex items-center gap-1.5 rounded-lg bg-sky-50/70 px-3 py-2 text-xs text-gray-600">
+              <CloudRain className="h-3.5 w-3.5 shrink-0 text-blue-500" />
+              Rain {forecast.current.precipitation} mm
+            </p>
+          </div>
+
+          {/* Hourly */}
+          <div className="rounded-xl bg-sky-50/40 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">Next 6 hours</p>
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+              {forecast.hourly.map(hour => (
+                <div key={hour.time} className="rounded-lg bg-white px-1.5 py-2 text-center border border-sky-100/60">
+                  <p className="text-[10px] font-medium text-gray-500">
+                    {formatForecastTime(hour.time, forecast.timezone, { hour: 'numeric' })}
                   </p>
-                  <WeatherIcon code={day.weather_code} className="mx-auto my-1 h-4 w-4 text-sky-600" />
-                  <p className="text-xs font-semibold text-gray-800">
-                    {day.temperature_max == null ? '—' : `${Math.round(day.temperature_max)}°`}
-                    <span className="ml-0.5 font-normal text-gray-400">
-                      {day.temperature_min == null ? '' : `${Math.round(day.temperature_min)}°`}
-                    </span>
+                  <WeatherIcon code={hour.weather_code} className="mx-auto my-1 h-4 w-4 text-sky-500" />
+                  <p className="text-xs font-bold text-gray-800">
+                    {hour.temperature == null ? '—' : `${Math.round(hour.temperature)}°`}
                   </p>
-                  <p className="text-[10px] text-blue-700">
-                    {day.precipitation_probability_max == null ? '—' : `${day.precipitation_probability_max}%`}
+                  <p className="text-[10px] text-blue-600">
+                    {hour.precipitation_probability == null ? '—' : `${hour.precipitation_probability}%`}
                   </p>
                 </div>
               ))}
             </div>
           </div>
 
-          {expanded && (
-            <div id="weather-forecast-details" className="mt-3 space-y-3">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <p className="flex items-center gap-1.5 rounded-lg bg-white/80 px-3 py-2 text-xs text-gray-600">
-                  <Thermometer className="h-3.5 w-3.5 shrink-0 text-orange-500" />
-                  Feels {Math.round(forecast.current.apparent_temperature)}°C
-                </p>
-                <p className="flex items-center gap-1.5 rounded-lg bg-white/80 px-3 py-2 text-xs text-gray-600">
-                  <Droplets className="h-3.5 w-3.5 shrink-0 text-sky-500" />
-                  Humidity {forecast.current.relative_humidity_2m}%
-                </p>
-                <p className="flex items-center gap-1.5 rounded-lg bg-white/80 px-3 py-2 text-xs text-gray-600">
-                  <Wind className="h-3.5 w-3.5 shrink-0 text-teal-600" />
-                  Wind {Math.round(forecast.current.wind_speed_10m)} km/h
-                </p>
-                <p className="flex items-center gap-1.5 rounded-lg bg-white/80 px-3 py-2 text-xs text-gray-600">
-                  <CloudRain className="h-3.5 w-3.5 shrink-0 text-blue-500" />
-                  Rain {forecast.current.precipitation} mm
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-white/80 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Next hours</p>
-                <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                  {forecast.hourly.map(hour => (
-                    <div key={hour.time} className="rounded-lg bg-sky-50/80 px-1.5 py-2 text-center">
-                      <p className="text-[10px] font-medium text-gray-500">
-                        {formatForecastTime(hour.time, forecast.timezone, { hour: 'numeric' })}
-                      </p>
-                      <WeatherIcon code={hour.weather_code} className="mx-auto my-1 h-4 w-4 text-sky-600" />
-                      <p className="text-xs font-bold text-gray-800">
-                        {hour.temperature == null ? '—' : `${Math.round(hour.temperature)}°`}
-                      </p>
-                      <p className="text-[10px] text-blue-700">
-                        {hour.precipitation_probability == null ? '—' : `${hour.precipitation_probability}% rain`}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-sky-100 pt-2 text-[10px] text-gray-500">
-            <p>Weather data by Open-Meteo. Forecasts are estimates.</p>
-            <div className="flex items-center gap-3">
-              <span>
-                Updated {formatForecastTime(forecast.fetched_at, forecast.timezone, {
-                  hour: 'numeric',
-                  minute: '2-digit',
-                })}
-              </span>
-              <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="font-semibold text-sky-700 hover:underline">
-                Open-Meteo
-              </a>
-            </div>
-          </div>
-        </>
+          <p className="text-[10px] text-gray-400">
+            Weather · Open-Meteo. Estimates only.{' '}
+            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="font-semibold text-sky-600 hover:underline">Open-Meteo</a>
+          </p>
+        </div>
       )}
 
-      {/* ── Tide Monitor ── always shown below weather, same card ── */}
-      <TideSection />
+      {/* ── Coastal Conditions inline panel ───────────────────────────── */}
+      <CoastalPanel />
     </section>
   )
 }

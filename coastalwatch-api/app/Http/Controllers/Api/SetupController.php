@@ -147,4 +147,31 @@ class SetupController extends Controller
             'message' => 'Migrations and seeder ran successfully.',
         ]);
     }
+
+    public function seedInventory(Request $request): JsonResponse
+    {
+        $secret = env('SETUP_SECRET', '');
+        if (empty($secret) || $request->input('secret') !== $secret) {
+            return response()->json(['message' => 'Unauthorized.'], 401);
+        }
+
+        try {
+            Artisan::call('migrate', ['--force' => true]);
+            $migrateOutput = Artisan::output();
+
+            Artisan::call('db:seed', [
+                '--class' => 'InventoryDataSeeder',
+                '--force' => true,
+            ]);
+            $seedOutput = Artisan::output();
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+
+        return response()->json([
+            'message'          => 'Inventory data seeded successfully (11 months, Jan–Nov 2024).',
+            'migration_output' => $migrateOutput,
+            'seed_output'      => $seedOutput,
+        ]);
+    }
 }

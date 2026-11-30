@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Hash;
  */
 class DataMigrationController extends Controller
 {
-    private function authorize(Request $request): bool
+    private function checkSecret(Request $request): bool
     {
         $secret = env('SETUP_SECRET', '');
         return !empty($secret) && $request->input('secret') === $secret;
@@ -24,7 +24,7 @@ class DataMigrationController extends Controller
     /** Export ALL data from every table as JSON */
     public function export(Request $request): JsonResponse
     {
-        if (!$this->authorize($request)) {
+        if (!$this->checkSecret($request)) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
@@ -80,7 +80,7 @@ class DataMigrationController extends Controller
     /** Import data exported from another deployment */
     public function import(Request $request): JsonResponse
     {
-        if (!$this->authorize($request)) {
+        if (!$this->checkSecret($request)) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
@@ -171,7 +171,7 @@ class DataMigrationController extends Controller
     /** Export only inventory-related data */
     public function exportInventory(Request $request): JsonResponse
     {
-        if (!$this->authorize($request)) {
+        if (!$this->checkSecret($request)) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
@@ -197,3 +197,4 @@ class DataMigrationController extends Controller
         ]);
     }
 }
+
