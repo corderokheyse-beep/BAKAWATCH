@@ -30,11 +30,10 @@ class PublicStatsController extends Controller
             $speciesReference = MangroveSpecies::where('is_active', true)->count();
             $speciesMonitored = max($speciesRecorded, $speciesReference);
 
-            // Trees planted: field plantation records + seedling inventory planted + project tallies.
+            // Trees planted: field plantation records + project tallies.
             $plantationRecords = PlantationRecord::count();
-            $inventoryPlanted  = (int) \App\Models\SeedlingInventory::sum('quantity_planted');
             $projectTrees      = (int) RestorationProject::sum('trees_planted');
-            $treesPlanted      = max($plantationRecords, $inventoryPlanted) + $projectTrees;
+            $treesPlanted      = $plantationRecords + $projectTrees;
 
             // Total protected area from real site areas (hectares, 1 dp).
             $protectedArea = round((float) RestorationSite::sum('area_hectares'), 1);
