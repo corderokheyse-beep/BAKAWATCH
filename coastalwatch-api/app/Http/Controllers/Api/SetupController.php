@@ -174,4 +174,38 @@ class SetupController extends Controller
             'seed_output'      => $seedOutput,
         ]);
     }
+
+    public function checkSchema(Request $request): JsonResponse
+    {
+        $secret = env('SETUP_SECRET', '');
+        if (empty($secret) || $request->input('secret') !== $secret) {
+            return response()->json(['message' => 'Unauthorized.'], 401);
+        }
+
+        $invCols = DB::select("
+            SELECT column_name, data_type
+            FROM information_schema.columns
+            WHERE table_name = 'seedling_inventories'
+            ORDER BY ordinal_position
+        ");
+
+        $movCols = DB::select("
+            SELECT column_name, data_type
+            FROM information_schema.columns
+            WHERE table_name = 'inventory_movements'
+            ORDER BY ordinal_position
+        ");
+
+        $nurseryTables = DB::select("
+            SELECT table_name
+            FROM information_schema.tables
+            WHERE table_schema = 'public' AND table_name LIKE '%nurser%'
+        ");
+
+        return response()->json([
+            'seedling_inventories' => $invCols,
+            'inventory_movements'  => $movCols,
+            'nursery_tables'       => $nurseryTables,
+        ]);
+    }
 }
