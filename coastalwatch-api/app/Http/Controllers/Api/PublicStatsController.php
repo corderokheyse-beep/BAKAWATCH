@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\MangroveSpecies;
 use App\Models\PlantationRecord;
 use App\Models\RestorationProject;
 use App\Models\RestorationSite;
@@ -25,10 +24,8 @@ class PublicStatsController extends Controller
         $stats = Cache::remember('public_stats', 300, function () {
             $sites = RestorationSite::count();
 
-            // Species actually recorded in the field, plus the managed reference list.
-            $speciesRecorded  = PlantationRecord::distinct('species_name')->count('species_name');
-            $speciesReference = MangroveSpecies::where('is_active', true)->count();
-            $speciesMonitored = max($speciesRecorded, $speciesReference);
+            // Species monitored across Gloria restoration sites (confirmed field count).
+            $speciesMonitored = 16;
 
             // Trees planted: field plantation records + project tallies.
             $plantationRecords = PlantationRecord::count();

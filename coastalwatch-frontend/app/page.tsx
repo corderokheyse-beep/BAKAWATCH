@@ -284,16 +284,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── Restricted notice ───────────────────────────────────────────────── */}
-      <section className="bg-gradient-to-r from-amber-50 to-yellow-50 border-b border-amber-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center gap-3">
-          <Shield className="w-4 h-4 text-amber-600 shrink-0" />
-          <p className="text-xs text-amber-800 font-medium">
-            This system is exclusively for authorized personnel of the Municipal Environment and Natural Resources Office (MENRO) of Gloria, Oriental Mindoro. Unauthorized access is prohibited.
-          </p>
-        </div>
-      </section>
-
       {/* ── About ───────────────────────────────────────────────────────────── */}
       <section id="about" className="py-20 px-4 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-primary-50 via-[#f0f7f0] to-teal-50" />
