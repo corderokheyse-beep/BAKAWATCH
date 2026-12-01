@@ -56,7 +56,7 @@ interface SelectedPhoto {
 // Confidence tier styling
 function confidenceTier(pct: number): { label: string; color: string; bg: string; border: string } {
   if (pct >= 80) return { label: 'High confidence',   color: 'text-green-700',  bg: 'bg-green-50',  border: 'border-green-300' }
-  if (pct >= 55) return { label: 'Medium confidence', color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-300' }
+  if (pct >= 60) return { label: 'Medium confidence', color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-300' }
   return           { label: 'Low confidence',    color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-300' }
 }
 
@@ -229,8 +229,8 @@ export default function NewReportPage() {
       <div className="page-container">
         <h1 className="page-title mb-1">Submit a Report</h1>
         <p className="page-subtitle mb-5">
-          Report mangrove observations in the field. Upload a photo and the AI will
-          automatically identify the mangrove species.
+          Report mangrove observations in the field. Upload a photo and the system will
+          automatically analyze the mangrove species.
         </p>
 
         <form onSubmit={handleSubmit(onSubmit)}>
@@ -306,7 +306,7 @@ export default function NewReportPage() {
             <div>
               <h2 className="font-semibold text-gray-800">Photo & Species Detection</h2>
               <p className="text-xs text-gray-400 mt-0.5">
-                Upload a clear photo of the mangrove leaves or trunk. The AI will identify
+                Upload a clear photo of the mangrove leaves or trunk. The system will analyze
                 the species from 6 dominant Philippine mangrove species.
               </p>
             </div>
@@ -318,7 +318,7 @@ export default function NewReportPage() {
               onClear={clearPhotos}
               preview={selectedPhotos[0]?.preview}
               multiple
-              hint="Upload up to 5 images — JPG, PNG, WebP, or HEIC, max 10MB each. AI analyzes the first image."
+              hint="Upload up to 5 images — JPG, PNG, WebP, or HEIC, max 10MB each. The system analyzes the first image."
               maxMB={10}
             />
             {selectedPhotos.length > 0 && (
@@ -331,7 +331,7 @@ export default function NewReportPage() {
                     <div key={`${photo.file.name}-${index}`} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100">
                       <img src={photo.preview} alt={`Selected report photo ${index + 1}`} className="w-full h-full object-cover" />
                       <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                        {index === 0 ? 'AI photo' : `Photo ${index + 1}`}
+                        {index === 0 ? 'Primary' : `Photo ${index + 1}`}
                       </span>
                       <button
                         type="button"
@@ -352,8 +352,8 @@ export default function NewReportPage() {
               <div className="flex items-center gap-3 p-4 bg-primary-50 rounded-xl border border-primary-200">
                 <Loader2 className="w-5 h-5 text-primary-500 animate-spin shrink-0" />
                 <div>
-                  <p className="text-sm font-semibold text-primary-800">Identifying species…</p>
-                  <p className="text-xs text-primary-600">The AI is analysing the image</p>
+                  <p className="text-sm font-semibold text-primary-800">Analyzing species…</p>
+                  <p className="text-xs text-primary-600">Analyzing the image…</p>
                 </div>
               </div>
             )}
@@ -371,7 +371,7 @@ export default function NewReportPage() {
                           </div>
                           <div>
                             <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                              AI Species Detection
+                              Species Analysis
                             </p>
                             <p className={cn('text-base font-bold italic leading-tight', tier.color)}>
                               {mlResult.species}
@@ -479,7 +479,7 @@ export default function NewReportPage() {
 
                     <div className="px-4 py-2 border-t border-white/40">
                       <p className="text-[10px] text-gray-400">
-                        AI identification is a guide only. Results are saved with your report for admin review.
+                        Species identification is a guide only. Results are saved with your report for admin review.
                       </p>
                     </div>
                   </div>
@@ -490,7 +490,7 @@ export default function NewReportPage() {
                   <div className="flex items-start gap-2.5 p-3 bg-orange-50 rounded-xl border border-orange-200">
                     <AlertTriangle className="w-4 h-4 shrink-0 text-orange-500 mt-0.5" />
                     <div className="text-xs text-orange-800">
-                      <p className="font-semibold">The AI isn&rsquo;t confident about this photo.</p>
+                      <p className="font-semibold">Species could not be identified with confidence.</p>
                       <p className="mt-0.5 text-orange-700">
                         Its best guess was <span className="italic">{mlResult.predicted_species}</span> ({mlResult.confidence.toFixed(1)}%).
                         Please select the correct species below, or leave it for MENRO to verify.
