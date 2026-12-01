@@ -314,7 +314,7 @@ export default function LoginPage() {
           />
           <div
             className="absolute inset-0"
-            style={{background: 'linear-gradient(to right, rgba(6,61,46,0.82) 0%, rgba(6,61,46,0.55) 40%, rgba(6,61,46,0.10) 65%, rgba(0,0,0,0) 100%)'}}
+            style={{background: 'linear-gradient(to right, rgba(6,61,46,0.90) 0%, rgba(6,61,46,0.72) 35%, rgba(6,61,46,0.30) 58%, rgba(0,0,0,0.05) 100%)'}}
           />
         </div>
 
@@ -340,12 +340,12 @@ export default function LoginPage() {
         </div>
 
         {/* ── Center-left hero text ── */}
-        <div className="absolute top-1/2 -translate-y-1/2 left-[8%] z-10 max-w-[520px]">
-          <h1 className="text-5xl font-extrabold text-white leading-tight mb-4 drop-shadow-lg">
-            Mangrove Monitoring &amp;<br />
+        <div className="absolute top-1/2 -translate-y-1/2 left-[6%] z-10 w-[52%] max-w-[560px]">
+          <h1 className="text-5xl xl:text-6xl font-extrabold text-white leading-tight mb-4 drop-shadow-lg">
+            Mangrove<br />Monitoring &amp;<br />
             <span style={{color: '#35C875'}}>Restoration</span> System
           </h1>
-          <p className="text-white/70 italic text-base mb-6 drop-shadow">
+          <p className="text-white/75 italic text-base mb-7 drop-shadow">
             Together for healthier mangroves, a greener tomorrow.
           </p>
           {/* Feature chips */}
@@ -375,7 +375,7 @@ export default function LoginPage() {
         </div>
 
         {/* ── Right-side login card ── */}
-        <div className="absolute top-1/2 -translate-y-1/2 right-8 z-20 w-[380px]">
+        <div className="absolute top-1/2 -translate-y-1/2 right-10 xl:right-16 z-20 w-[360px] xl:w-[390px]">
           <div className="bg-[#F8FAF5] rounded-[20px] shadow-2xl border border-white/60 p-7">
 
             {/* Card header */}
