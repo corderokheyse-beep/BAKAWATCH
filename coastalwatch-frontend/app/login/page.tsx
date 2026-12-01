@@ -85,8 +85,8 @@ export default function LoginPage() {
   }
 
   /* ─── Shared form markup (used in both mobile and desktop cards) ─── */
-  function FormBody({ idPrefix }: { idPrefix: string }) {
-    return (
+  /* NOTE: defined as inline JSX refs to avoid re-mount on every keystroke */
+  const formBody = (idPrefix: string) => (
       <>
         {/* Lockout alert */}
         {lockedOut && (
@@ -253,7 +253,6 @@ export default function LoginPage() {
         )}
       </>
     )
-  }
 
   return (
     <>
@@ -282,7 +281,7 @@ export default function LoginPage() {
         <div className="relative z-10 flex-1 bg-white rounded-t-[2rem] mt-4 px-6 pt-8 pb-6 shadow-[0_-8px_40px_rgba(0,0,0,0.18)]">
           <p className="text-xs font-bold text-gray-400 uppercase tracking-widest text-center mb-6">Sign in to your account</p>
 
-          <FormBody idPrefix="m" />
+          {formBody('m')}
 
           <p className="text-center text-xs text-gray-400 mt-5">
             Need an account?{' '}
@@ -387,7 +386,7 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <FormBody idPrefix="d" />
+            {formBody('d')}
 
             {/* Bottom nav row */}
             <div className="flex items-center justify-between mt-5 pt-4 border-t border-gray-100">
