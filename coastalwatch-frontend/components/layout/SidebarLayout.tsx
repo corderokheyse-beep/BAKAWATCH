@@ -160,17 +160,6 @@ function SidebarContent({
 }) {
   return (
     <div className="flex flex-col h-full">
-      {/* Logo */}
-      <div className="px-5 py-5 border-b border-white/10">
-        <div className="flex items-center gap-3">
-          <BakawatchLogo size={36} />
-          <div>
-            <p className="text-sm font-black text-white leading-tight tracking-wide">BAKAWATCH</p>
-            <p className="text-[10px] text-white/60 leading-tight mt-0.5">Gloria, Oriental Mindoro</p>
-          </div>
-        </div>
-      </div>
-
       {/* Nav links */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
         <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest px-2 mb-3">Navigation</p>

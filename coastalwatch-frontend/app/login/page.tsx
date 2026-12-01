@@ -159,16 +159,16 @@ export default function LoginPage() {
       <main className="flex-1 flex flex-col justify-center items-center px-6 py-12 relative" id="main-content">
         <div className="w-full max-w-sm">
 
-          {/* Mobile header */}
-          <div className="lg:hidden mb-8">
+          {/* Mobile header — always at top */}
+          <div className="lg:hidden mb-10">
             <Link href="/" className="inline-flex items-center gap-1.5 text-gray-500 hover:text-primary-600 text-xs font-medium mb-6 transition-colors group" aria-label="Back to home page">
               <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" /> Back to Home
             </Link>
-            <div className="flex items-center gap-3">
-              <BakawatchLogo size={36} />
+            <div className="flex flex-col items-center gap-3 text-center">
+              <BakawatchLogo size={72} />
               <div>
-                <p className="text-sm font-black text-gray-900 leading-none tracking-wide">BAKAWATCH</p>
-                <p className="text-xs text-gray-400 leading-none mt-0.5">MENRO Gloria · Oriental Mindoro</p>
+                <p className="text-xl font-black text-gray-900 leading-none tracking-wide">BAKAWATCH</p>
+                <p className="text-sm text-gray-400 leading-none mt-1">MENRO Gloria · Oriental Mindoro</p>
               </div>
             </div>
           </div>
