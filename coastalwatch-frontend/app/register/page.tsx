@@ -80,32 +80,23 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-950 via-primary-900 to-forest-900 flex items-center justify-center p-4">
-      {/* Background texture */}
-      <div className="absolute inset-0 opacity-5 pointer-events-none"
-        style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")` }} aria-hidden="true" />
+    <div className="min-h-screen bg-[#f5f7f5] flex flex-col">
 
-      <main id="main-content" className="relative w-full max-w-md">
+      {/* Top header bar */}
+      <div className="bg-[#1a4731] px-6 pt-10 pb-8 flex flex-col items-center text-center">
+        <BakawatchLogo size={64} />
+        <p className="text-white font-black text-2xl tracking-wide mt-3 leading-none">BAKAWATCH</p>
+        <p className="text-primary-200 text-sm mt-1">MENRO Gloria · Oriental Mindoro</p>
+      </div>
 
-        {/* Back link */}
-        <Link href="/login" className="inline-flex items-center gap-1.5 text-white/60 hover:text-white text-xs font-medium mb-6 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 rounded" aria-label="Back to sign in">
-          <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" aria-hidden="true" /> Back to Sign in
-        </Link>
+      <main id="main-content" className="flex-1 flex flex-col items-center px-4 py-6">
+        <div className="w-full max-w-md">
 
-        {/* Logo */}
-        <div className="flex items-center gap-3 mb-8">
-          <BakawatchLogo size={44} />
-          <div>
-            <p className="text-white font-black text-lg leading-none tracking-wide">BAKAWATCH</p>
-            <p className="text-primary-300 text-xs leading-none mt-1">MENRO Gloria · Oriental Mindoro</p>
-          </div>
-        </div>
+        <div className="bg-white rounded-3xl shadow-md p-6">
+          <h1 className="text-lg font-extrabold text-gray-900 mb-1">Create your account</h1>
+          <p className="text-xs text-gray-500 mb-5">Join the BAKAWATCH mangrove monitoring system</p>
 
-        <div className="bg-white rounded-3xl shadow-2xl p-8">
-          <h1 className="text-xl font-extrabold text-gray-900 mb-1">Create your account</h1>
-          <p className="text-sm text-gray-500 mb-6">Join the BAKAWATCH mangrove monitoring system</p>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate aria-label="Registration form" method="post" action="#">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate aria-label="Registration form" method="post" action="#">
 
             {/* Full name */}
             <div>
@@ -182,7 +173,7 @@ export default function RegisterPage() {
           </form>
 
           {/* Google sign-up divider */}
-          <div className="flex items-center gap-3 my-5">
+          <div className="flex items-center gap-3 my-4">
             <div className="flex-1 h-px bg-gray-200" />
             <span className="text-xs text-gray-400 font-medium">or sign up with</span>
             <div className="flex-1 h-px bg-gray-200" />
@@ -218,6 +209,15 @@ export default function RegisterPage() {
               Sign in
             </Link>
           </p>
+        </div>
+
+        {/* Back to Sign in — bottom */}
+        <div className="mt-5 text-center">
+          <Link href="/login" className="inline-flex items-center gap-1.5 text-gray-400 hover:text-primary-600 text-xs font-medium transition-colors group" aria-label="Back to sign in">
+            <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" aria-hidden="true" /> Back to Sign in
+          </Link>
+        </div>
+
         </div>
       </main>
     </div>

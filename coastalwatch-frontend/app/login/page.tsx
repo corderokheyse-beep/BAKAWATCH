@@ -156,27 +156,17 @@ export default function LoginPage() {
       </div>
 
       {/* ── Right panel — form ─────────────────────────────────────────────── */}
-      <main className="flex-1 flex flex-col justify-center items-center px-6 py-12 relative" id="main-content">
+      <main className="flex-1 flex flex-col min-h-screen relative" id="main-content">
+
+        {/* Mobile-only top header bar */}
+        <div className="lg:hidden bg-[#1a4731] px-6 pt-10 pb-8 flex flex-col items-center text-center">
+          <BakawatchLogo size={72} />
+          <p className="text-white font-black text-2xl tracking-wide mt-3 leading-none">BAKAWATCH</p>
+          <p className="text-primary-200 text-sm mt-1">MENRO Gloria · Oriental Mindoro</p>
+        </div>
+
+        <div className="flex-1 flex flex-col justify-center items-center px-6 py-8">
         <div className="w-full max-w-sm">
-
-          {/* Mobile header — always at top */}
-          <div className="lg:hidden mb-10">
-            <Link href="/" className="inline-flex items-center gap-1.5 text-gray-500 hover:text-primary-600 text-xs font-medium mb-6 transition-colors group" aria-label="Back to home page">
-              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" /> Back to Home
-            </Link>
-            <div className="flex flex-col items-center gap-3 text-center">
-              <BakawatchLogo size={72} />
-              <div>
-                <p className="text-xl font-black text-gray-900 leading-none tracking-wide">BAKAWATCH</p>
-                <p className="text-sm text-gray-400 leading-none mt-1">MENRO Gloria · Oriental Mindoro</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-8">
-            <h1 className="text-2xl font-extrabold text-gray-900 mb-1">Welcome back</h1>
-            <p className="text-sm text-gray-500">Sign in to continue to BAKAWATCH</p>
-          </div>
 
           {/* Lockout alert */}
           {lockedOut && (
@@ -255,7 +245,7 @@ export default function LoginPage() {
             </form>
 
           {/* Google sign-in divider */}
-          <div className="flex items-center gap-3 my-5">
+          <div className="flex items-center gap-3 my-4">
             <div className="flex-1 h-px bg-gray-200" />
             <span className="text-xs text-gray-400 font-medium">or continue with</span>
             <div className="flex-1 h-px bg-gray-200" />
@@ -329,6 +319,15 @@ export default function LoginPage() {
               Register here
             </Link>
           </p>
+
+          {/* Back to Home — bottom */}
+          <div className="lg:hidden mt-6 text-center">
+            <Link href="/" className="inline-flex items-center gap-1.5 text-gray-400 hover:text-primary-600 text-xs font-medium transition-colors group" aria-label="Back to home page">
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" /> Back to Home
+            </Link>
+          </div>
+
+        </div>
         </div>
       </main>
     </div>
