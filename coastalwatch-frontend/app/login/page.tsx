@@ -123,7 +123,7 @@ export default function LoginPage() {
               <input
                 id={`${idPrefix}-email`}
                 type="email"
-                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#138B50] focus:border-transparent transition-all"
                 placeholder="you@menrogloria.gov.ph"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
@@ -144,7 +144,7 @@ export default function LoginPage() {
               <input
                 id={`${idPrefix}-password`}
                 type={showPw ? 'text' : 'password'}
-                className="w-full pl-10 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+                className="w-full pl-10 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#138B50] focus:border-transparent transition-all"
                 placeholder="••••••••"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
@@ -172,7 +172,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading || lockedOut}
-            className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-primary-700 to-[#145a32] hover:from-primary-800 hover:to-[#0e3d22] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold py-2.5 rounded-xl text-sm transition-all duration-200 shadow-md shadow-primary-500/25"
+            className="bg-[#063D2E] hover:bg-[#075B3D] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold py-2.5 rounded-xl w-full text-sm transition-all duration-200 flex items-center justify-center gap-2"
             aria-busy={loading}
           >
             {loading
@@ -300,7 +300,7 @@ export default function LoginPage() {
           DESKTOP layout  (≥ md)
           Full-bleed mangrove photo, hero text left, frosted card right
       ══════════════════════════════════════════════════════ */}
-      <div className="hidden md:block relative min-h-screen w-full overflow-hidden">
+      <div className="hidden lg:block relative min-h-screen w-full overflow-hidden">
 
         {/* Full-bleed background photo */}
         <div className="absolute inset-0">
@@ -312,43 +312,40 @@ export default function LoginPage() {
             className="object-cover object-center"
             priority
           />
-          {/* Left-half dark gradient so text is readable; right side stays clear */}
           <div
             className="absolute inset-0"
-            style={{ background: 'linear-gradient(to right, rgba(10,38,22,0.82) 0%, rgba(10,38,22,0.60) 40%, rgba(10,38,22,0.10) 65%, transparent 100%)' }}
+            style={{background: 'linear-gradient(to right, rgba(6,61,46,0.82) 0%, rgba(6,61,46,0.55) 40%, rgba(6,61,46,0.10) 65%, rgba(0,0,0,0) 100%)'}}
           />
         </div>
 
         {/* ── Top-left brand row ── */}
-        <div className="absolute top-6 left-6 z-20 flex items-center gap-3">
-          <BakawatchLogo size={40} />
+        <div className="absolute top-6 left-8 z-20 flex items-center gap-3">
+          <BakawatchLogo size={38} />
           <div>
             <p className="text-white font-black text-base leading-none tracking-widest">BAKAWATCH</p>
-            <p className="text-white/70 text-xs mt-0.5 leading-none">MENRO Gloria A. Oriental Mindoro</p>
+            <p className="text-white/70 text-xs mt-0.5 leading-none">MENRO Gloria, Oriental Mindoro</p>
           </div>
         </div>
 
         {/* ── Top-right decorative dark/light toggle ── */}
-        <div className="absolute top-6 right-6 z-20" aria-hidden="true">
-          <div className="relative flex items-center gap-1 bg-white/10 backdrop-blur-md border border-white/20 rounded-full px-1.5 py-1.5 shadow-lg">
-            {/* sliding pill behind sun */}
-            <div className="absolute left-1.5 top-1.5 w-7 h-7 rounded-full bg-white/25 transition-transform" />
-            <div className="relative z-10 w-7 h-7 flex items-center justify-center">
-              <Sun className="w-4 h-4 text-yellow-200" />
+        <div className="absolute top-6 right-8 z-20" aria-hidden="true">
+          <div className="bg-black/30 backdrop-blur-sm rounded-full p-1 flex gap-1 border border-white/20">
+            <div className="w-7 h-7 flex items-center justify-center rounded-full bg-white/20">
+              <Sun className="w-4 h-4 text-yellow-300" />
             </div>
-            <div className="relative z-10 w-7 h-7 flex items-center justify-center">
+            <div className="w-7 h-7 flex items-center justify-center">
               <Moon className="w-4 h-4 text-white/50" />
             </div>
           </div>
         </div>
 
         {/* ── Center-left hero text ── */}
-        <div className="absolute top-1/2 -translate-y-1/2 left-[10%] z-10 max-w-[500px]">
+        <div className="absolute top-1/2 -translate-y-1/2 left-[8%] z-10 max-w-[520px]">
           <h1 className="text-5xl font-extrabold text-white leading-tight mb-4 drop-shadow-lg">
             Mangrove Monitoring &amp;<br />
-            <span className="text-green-400">Restoration</span> System
+            <span style={{color: '#35C875'}}>Restoration</span> System
           </h1>
-          <p className="text-white/80 italic text-base mb-6 drop-shadow">
+          <p className="text-white/70 italic text-base mb-6 drop-shadow">
             Together for healthier mangroves, a greener tomorrow.
           </p>
           {/* Feature chips */}
@@ -360,9 +357,9 @@ export default function LoginPage() {
             ].map(({ icon: Icon, label }) => (
               <div
                 key={label}
-                className="flex items-center gap-2 bg-black/30 backdrop-blur-sm border border-white/15 rounded-full px-4 py-2 text-white text-sm font-medium"
+                className="flex items-center gap-1.5 bg-black/30 backdrop-blur-sm border border-white/20 rounded-full px-3 py-1.5 text-xs text-white"
               >
-                <Icon className="w-4 h-4 text-green-300 shrink-0" aria-hidden="true" />
+                <Icon className="w-3.5 h-3.5 text-green-300 shrink-0" aria-hidden="true" />
                 {label}
               </div>
             ))}
@@ -371,21 +368,22 @@ export default function LoginPage() {
 
         {/* ── Bottom-left cursive tagline ── */}
         <div className="absolute bottom-8 left-8 z-10" aria-hidden="true">
-          <p className="text-white italic text-lg font-light drop-shadow" style={{ fontFamily: 'Georgia, serif' }}>
-            Healthy Mangroves. A Resilient <span className="text-green-400">Tomorrow.</span>
+          <p className="font-serif italic text-lg text-white/90 drop-shadow">
+            Healthy Mangroves. A Resilient{' '}
+            <span style={{color: '#35C875'}}>Tomorrow.</span>
           </p>
         </div>
 
-        {/* ── Right-side frosted glass card ── */}
-        <div className="absolute top-1/2 -translate-y-1/2 right-8 md:right-16 z-20 w-[380px]">
-          <div className="bg-white/90 backdrop-blur-md rounded-3xl shadow-2xl border border-white/40 p-8">
+        {/* ── Right-side login card ── */}
+        <div className="absolute top-1/2 -translate-y-1/2 right-8 z-20 w-[380px]">
+          <div className="bg-[#F8FAF5] rounded-[20px] shadow-2xl border border-white/60 p-7">
 
             {/* Card header */}
-            <div className="flex items-center gap-3 mb-6 pb-5 border-b border-gray-200/70">
-              <BakawatchLogo size={36} />
+            <div className="flex items-center gap-3 pb-4 mb-5 border-b border-gray-100">
+              <BakawatchLogo size={32} />
               <div>
-                <p className="text-sm font-black text-primary-800 tracking-wide leading-none">BAKAWATCH</p>
-                <p className="text-[11px] text-gray-500 mt-0.5 leading-none">Sign in to your account</p>
+                <p className="font-black text-[#063D2E] text-sm leading-none tracking-wide">BAKAWATCH</p>
+                <p className="text-xs text-gray-500 mt-0.5 leading-none">Sign in to your account</p>
               </div>
             </div>
 
@@ -393,13 +391,13 @@ export default function LoginPage() {
 
             {/* Bottom nav row */}
             <div className="flex items-center justify-between mt-5 pt-4 border-t border-gray-100">
-              <Link href="/" className="inline-flex items-center gap-1.5 text-gray-400 hover:text-primary-700 text-xs font-medium transition-colors group">
+              <Link href="/" className="inline-flex items-center gap-1.5 text-gray-500 hover:text-[#063D2E] text-xs font-medium transition-colors group">
                 <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" aria-hidden="true" />
                 Back to Home
               </Link>
               <p className="text-xs text-gray-400">
                 No account?{' '}
-                <Link href="/register" className="text-primary-600 font-semibold hover:underline">Register</Link>
+                <Link href="/register" className="text-[#138B50] font-semibold hover:underline">Register</Link>
               </p>
             </div>
 
