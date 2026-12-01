@@ -137,23 +137,23 @@ export default function LoginPage() {
           {/* Full background: mangrove photo + dark green overlay */}
           <div className="absolute inset-0">
             <Image src="/images/mangroove.jpg" alt="" fill className="object-cover object-center" priority />
-            <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(10,46,26,0.95) 0%, rgba(13,58,33,0.88) 38%, rgba(20,70,40,0.60) 58%, rgba(255,255,255,0) 100%)' }} />
+            <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(10,46,26,0.92) 0%, rgba(13,58,33,0.85) 45%, rgba(255,255,255,0) 100%)' }} />
           </div>
 
           {/* Top brand section — over the photo */}
-          <div className="relative z-10 flex flex-col items-center pt-10 pb-5 px-6 text-center">
-            <div className="w-[72px] h-[72px] rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center mb-3 shadow-xl">
-              <BakawatchLogo size={50} />
+          <div className="relative z-10 flex flex-col items-center pt-14 pb-6 px-6 text-center">
+            <div className="w-20 h-20 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center mb-4 shadow-xl">
+              <BakawatchLogo size={56} />
             </div>
-            <p className="text-white font-black text-[28px] tracking-widest leading-none" style={{ textShadow: '0 2px 12px rgba(0,0,0,0.5)' }}>BAKAWATCH</p>
-            <p className="text-white/75 text-xs mt-1.5 tracking-wide">MENRO Gloria · Oriental Mindoro</p>
-            <p className="text-white/50 text-[10px] mt-0.5">Mangrove Monitoring &amp; Restoration System</p>
+            <p className="text-white font-black text-3xl tracking-widest leading-none" style={{ textShadow: '0 2px 12px rgba(0,0,0,0.4)' }}>BAKAWATCH</p>
+            <p className="text-white/70 text-xs mt-2 tracking-wide">MENRO Gloria · Oriental Mindoro</p>
+            <p className="text-white/50 text-[11px] mt-1">Mangrove Monitoring & Restoration System</p>
           </div>
 
-          {/* White card rising from bottom — no flex-1 so it hugs its content */}
-          <div className="relative z-10 bg-white rounded-t-[2rem] px-6 pt-6 pb-8 shadow-[0_-8px_40px_rgba(0,0,0,0.20)]">
+          {/* White card rising from bottom */}
+          <div className="relative z-10 flex-1 bg-white rounded-t-[2rem] mt-4 px-6 pt-8 pb-6 shadow-[0_-8px_40px_rgba(0,0,0,0.18)]">
 
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest text-center mb-5">Sign in to your account</p>
+            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest text-center mb-6">Sign in to your account</p>
 
             {/* Lockout alert */}
             {lockedOut && (
