@@ -1,6 +1,7 @@
 // Build verified: next build exit code 0, TypeScript clean (Next.js 16.3.4 Turbopack).
 import { getMessaging, getToken, onMessage, type Messaging } from 'firebase/messaging'
 import { getFirebaseApp } from './firebase'
+import Cookies from 'js-cookie'
 
 let messagingInstance: Messaging | null = null
 
@@ -35,18 +36,34 @@ export async function requestAndRegisterToken(
       return
     }
 
-    const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration })
-    if (!token) return
+    const fcmToken = await getToken(messaging, { vapidKey, serviceWorkerRegistration })
+    if (!fcmToken) {
+      console.debug('FCM: getToken returned empty token')
+      return
+    }
 
-    await fetch(`${apiBaseUrl}/auth/fcm-token`, {
+    // Use the cookie token directly as a fallback if authToken is stale/empty
+    const bearerToken = authToken || Cookies.get('token') || ''
+    if (!bearerToken) {
+      console.debug('FCM: no auth token available — skipping registration')
+      return
+    }
+
+    const response = await fetch(`${apiBaseUrl}/auth/fcm-token`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${authToken}`,
+        Authorization: `Bearer ${bearerToken}`,
       },
-      body: JSON.stringify({ fcm_token: token }),
+      body: JSON.stringify({ fcm_token: fcmToken }),
     })
-    console.info('FCM: push token registered successfully')
+
+    if (response.ok) {
+      console.info('FCM: push token registered successfully')
+    } else {
+      const body = await response.text()
+      console.warn(`FCM: token registration failed (${response.status}): ${body}`)
+    }
   } catch (err) {
     // Push is non-critical — log silently, never throw.
     console.debug('[FCM] token registration skipped:', err)
