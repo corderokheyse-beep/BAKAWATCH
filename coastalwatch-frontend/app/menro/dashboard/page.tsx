@@ -232,11 +232,6 @@ export default function MenroDashboardPage() {
           watermarkIcon={Sprout}
           title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, ${user?.name?.split(' ')[0] ?? 'Officer'}`}
           subtitle={`${format(new Date(), 'EEEE, MMMM d, yyyy')} · Coordinate Gloria mangrove restoration, events, and threat responses.`}
-          pills={[
-            { icon: MapPin, label: `${activeSites} active sites` },
-            { icon: CalendarDays, label: `${totalEvents} planting events` },
-            { icon: FileText, label: `${totalReports} reports` },
-          ]}
           actions={
             <>
               <Link href="/reports/mangrove" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">

@@ -15,7 +15,7 @@ import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import api from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
-import { Upload, X, Leaf, HelpCircle, Loader2, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, Search, MapPin, Sparkles, Camera } from 'lucide-react'
+import { Upload, X, Leaf, HelpCircle, Loader2, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, MapPin, Sparkles, Camera } from 'lucide-react'
 import PhotoCapture from '@/components/ui/PhotoCapture'
 
 const LocationPicker = nextDynamic(() => import('@/components/map/LocationPicker'), {
@@ -78,33 +78,13 @@ export default function NewReportPage() {
   // Manual species selection — the reporter can confirm/override the AI guess.
   const [speciesOptions, setSpeciesOptions] = useState<{ scientific_name: string; local_name?: string | null }[]>([])
   const [manualSpecies, setManualSpecies]   = useState<string>('')
-  const [locationSuggestions, setLocationSuggestions] = useState<string[]>([
-    'Barangay Agsalin, Gloria, Oriental Mindoro',
-    'Barangay Maragooc, Gloria, Oriental Mindoro',
-    'Barangay Guimbonan, Gloria, Oriental Mindoro',
-    'Barangay Sta. Theresa, Gloria, Oriental Mindoro',
-    'Barangay Balete, Gloria, Oriental Mindoro',
-    'Barangay San Antonio, Gloria, Oriental Mindoro',
-    'Barangay Kawit, Gloria, Oriental Mindoro',
-    'Barangay Tambong, Gloria, Oriental Mindoro',
-  ])
-  const [locationOpen, setLocationOpen] = useState(false)
 
-  // Load the managed species list and restoration sites for dropdowns.
+  // Load the managed species list for the manual override dropdown.
   useEffect(() => {
     api.get('/species')
       .then(({ data }) => {
         const list = (data?.data ?? data ?? []) as any[]
         setSpeciesOptions(list.map(s => ({ scientific_name: s.scientific_name, local_name: s.local_name })))
-      })
-      .catch(() => {})
-    api.get('/sites')
-      .then(({ data }) => {
-        const rows = (data?.data ?? data ?? []) as any[]
-        const siteLabels = rows
-          .filter(s => s?.name)
-          .map(s => (s.barangay ? `${s.name} (Brgy. ${s.barangay})` : s.name))
-        setLocationSuggestions(prev => Array.from(new Set([...siteLabels, ...prev])))
       })
       .catch(() => {})
   }, [])
@@ -120,11 +100,10 @@ export default function NewReportPage() {
     selectedPhotosRef.current.forEach(photo => URL.revokeObjectURL(photo.preview))
   }, [])
 
-  const { register, handleSubmit, setValue, watch, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { category: 'other', location_name: '' },
   })
-  const locationValue = watch('location_name') ?? ''
 
   // Redirect unauthenticated users after render, not during
   useEffect(() => {
@@ -363,57 +342,14 @@ export default function NewReportPage() {
               {errors.description && <p className="text-red-500 text-xs mt-1">{errors.description.message}</p>}
             </div>
 
-            <div className="relative">
-              <label className="label">Location name (optional)</label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                <input
-                  {...register('location_name')}
-                  className="input pl-9 pr-8"
-                  placeholder="Search site or barangay in Gloria…"
-                  onFocus={() => setLocationOpen(true)}
-                  onBlur={() => setTimeout(() => setLocationOpen(false), 160)}
-                  autoComplete="off"
-                />
-                {locationValue && (
-                  <button
-                    type="button"
-                    aria-label="Clear location name"
-                    onClick={() => setValue('location_name', '')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-              {locationOpen && (
-                <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg py-1">
-                  {locationSuggestions
-                    .filter(loc => !locationValue.trim() || loc.toLowerCase().includes(locationValue.trim().toLowerCase()))
-                    .map(loc => (
-                      <button
-                        key={loc}
-                        type="button"
-                        onMouseDown={e => { e.preventDefault(); setValue('location_name', loc); setLocationOpen(false) }}
-                        className="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-primary-50 flex items-center gap-2"
-                      >
-                        <MapPin className="w-3.5 h-3.5 text-primary-600 shrink-0" />
-                        <span className="truncate">{loc}</span>
-                      </button>
-                    ))}
-                </div>
-              )}
+            <div>
+              <label className="label">Landmark / Barangay (optional)</label>
+              <input
+                {...register('location_name')}
+                className="input"
+                placeholder="e.g. Near Sitio Mangga shoreline, Brgy. Agsalin, Gloria"
+              />
             </div>
-          </div>
-
-          {/* -- Actions (left column, directly below details) ------------------- */}
-          <div className="card flex items-center gap-3">
-            <button type="button" onClick={() => router.back()} className="btn-secondary flex-1">
-              Cancel
-            </button>
-            <button type="submit" disabled={isSubmitting} className="btn-primary flex-1">
-              {isSubmitting ? 'Submitting…' : 'Submit Report'}
-            </button>
           </div>
 
           </div>{/* === end left column === */}
@@ -671,6 +607,16 @@ export default function NewReportPage() {
 
           </div>{/* === end right column === */}
           </div>{/* === end grid === */}
+
+          {/* -- Bottom action bar ---------------------------------------------- */}
+          <div className="mt-4 card flex flex-col sm:flex-row items-center justify-end gap-3">
+            <button type="button" onClick={() => router.back()} className="btn-secondary w-full sm:w-40">
+              Cancel
+            </button>
+            <button type="submit" disabled={isSubmitting} className="btn-primary w-full sm:w-52">
+              {isSubmitting ? 'Submitting…' : 'Submit Report'}
+            </button>
+          </div>
         </form>
       </div>
     </SidebarLayout>
