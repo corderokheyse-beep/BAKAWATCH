@@ -8,12 +8,12 @@ import { useAuth } from '@/lib/auth-context'
 import {
   Map, ArrowRight, Shield, TreePine, ChevronRight, ChevronLeft, CalendarDays,
   MapPin, Users, Leaf, Phone, Mail, BarChart2, ClipboardList, Activity,
-  Menu, X, ArrowUp, BookOpen,
+  Menu, X, ArrowUp, BookOpen, Award,
 } from 'lucide-react'
 import BakawatchLogo from '@/components/ui/BakawatchLogo'
-import { fetchOpenEvents, fetchSites, fetchAnnouncements, fetchPublicStats } from '@/lib/mangrove-api'
-import type { PlantingEvent, RestorationSite, Announcement, PublicStats } from '@/lib/types'
-import { formatDate } from '@/lib/utils'
+import { fetchOpenEvents, fetchSites, fetchAnnouncements, fetchPublicStats, fetchPublicAccomplishments } from '@/lib/mangrove-api'
+import type { PlantingEvent, RestorationSite, Announcement, PublicStats, Report } from '@/lib/types'
+import { cn, formatDate, getReportPhotoUrls } from '@/lib/utils'
 
 const SitePolygonMap = dynamic(() => import('@/components/map/SitePolygonMap'), {
   ssr: false,
@@ -37,6 +37,7 @@ const NAV_LINKS = [
   { label: 'Manual',   id: 'how-it-works' },
   { label: 'Tips & Guides', id: 'tips-guides' },
   { label: 'Events',   id: 'events' },
+  { label: 'Accomplishments', id: 'accomplishments' },
   { label: 'Map',      id: 'map' },
   { label: 'Contact',  id: 'contact' },
 ]
@@ -129,6 +130,8 @@ const ABOUT_SLIDES = [
 export default function HomePage() {
   const { user, homePath } = useAuth()
   const [events, setEvents]               = useState<PlantingEvent[]>([])
+  const [accomplishments, setAccomplishments] = useState<Report[]>([])
+  const [selectedAccomplishment, setSelectedAccomplishment] = useState<Report | null>(null)
   const [sites, setSites]                 = useState<RestorationSite[]>([])
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [stats, setStats]                 = useState<PublicStats | null>(null)
@@ -141,6 +144,7 @@ export default function HomePage() {
 
   useEffect(() => {
     fetchOpenEvents().then(setEvents).catch(() => {})
+    fetchPublicAccomplishments(6).then(setAccomplishments).catch(() => {})
     fetchSites().then(setSites).catch(() => {})
     fetchAnnouncements().then(setAnnouncements).catch(() => {})
     fetchPublicStats().then(setStats).catch(() => {})
@@ -150,7 +154,7 @@ export default function HomePage() {
     window.addEventListener('scroll', onScroll)
 
     // Track which section is in view
-    const sectionIds = ['hero', 'about', 'features', 'how-it-works', 'tips-guides', 'events', 'map', 'contact']
+    const sectionIds = ['hero', 'about', 'features', 'how-it-works', 'tips-guides', 'events', 'accomplishments', 'map', 'contact']
     const observers: IntersectionObserver[] = []
 
     sectionIds.forEach(id => {
@@ -649,6 +653,99 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ── Accomplishment Reports ──────────────────────────────────────────── */}
+      <section id="accomplishments" className="py-20 px-4 bg-gradient-to-b from-white via-emerald-50/30 to-white relative overflow-hidden">
+        <div className="relative max-w-7xl mx-auto">
+          <div className="text-center mb-14">
+            <span className="inline-flex items-center gap-2 bg-emerald-100 text-emerald-700 text-xs font-bold uppercase tracking-widest px-3 py-1.5 rounded-full mb-4">
+              <Award className="w-3.5 h-3.5" /> Field Accomplishments
+            </span>
+            <h2 className="text-4xl font-extrabold text-gray-900 mb-4">Accomplishment Reports</h2>
+            <p className="text-gray-500 max-w-2xl mx-auto text-sm leading-relaxed">
+              Verified mangrove restoration activities, coastal cleanups, and community conservation milestones documented by Bantay Bakawan and MENRO Gloria.
+            </p>
+          </div>
+
+          {accomplishments.length === 0 ? (
+            <div className="text-center py-14 bg-white rounded-3xl border border-gray-100 shadow-sm">
+              <Award className="w-10 h-10 text-emerald-200 mx-auto mb-3" />
+              <p className="text-base font-semibold text-gray-600">No accomplishment reports published yet</p>
+              <p className="text-sm text-gray-400 mt-1 max-w-md mx-auto">
+                Completed field activities and event accomplishments will appear here for public viewing.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {accomplishments.map((acc) => {
+                const photos = getReportPhotoUrls(acc)
+                const cover = photos[0] ?? '/images/mangroove.jpg'
+                const location = acc.location_name ?? acc.event_accomplishment?.site?.name ?? 'Gloria, Oriental Mindoro'
+                return (
+                  <article
+                    key={acc.id}
+                    onClick={() => setSelectedAccomplishment(acc)}
+                    className="group cursor-pointer bg-white rounded-3xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col"
+                  >
+                    <div className="relative h-52 overflow-hidden bg-gray-100">
+                      <img
+                        src={cover}
+                        alt={acc.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+                      <div className="absolute top-3 left-3">
+                        <span className="inline-flex items-center gap-1 bg-emerald-600/95 backdrop-blur-sm text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
+                          <Award className="w-3 h-3" /> Accomplishment
+                        </span>
+                      </div>
+                      {photos.length > 1 && (
+                        <div className="absolute top-3 right-3">
+                          <span className="bg-black/60 backdrop-blur-sm text-white text-[11px] font-semibold px-2.5 py-1 rounded-full">
+                            {photos.length} photos
+                          </span>
+                        </div>
+                      )}
+                      <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur-sm rounded-xl px-3 py-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <CalendarDays className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-xs font-semibold text-gray-800">{formatDate(acc.created_at)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-3">
+                      <div>
+                        <h3 className="font-bold text-gray-900 text-base leading-snug mb-2 line-clamp-2 group-hover:text-emerald-700 transition-colors">
+                          {acc.title}
+                        </h3>
+                        <p className="text-xs text-gray-600 leading-relaxed line-clamp-3">
+                          {acc.description}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 border-t border-gray-100 space-y-2">
+                        <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                          <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span className="truncate">{location}</span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-gray-500 truncate">
+                            By <strong className="text-gray-700">{acc.user?.name ?? 'Bantay Bakawan'}</strong>
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 shrink-0">
+                            View Photos <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* ── Map ─────────────────────────────────────────────────────────────── */}
       <section id="map" className="py-20 px-4 bg-white relative overflow-hidden">
         <div className="relative max-w-7xl mx-auto">
@@ -850,6 +947,89 @@ export default function HomePage() {
           <p className="text-xs text-gray-600">Gloria, Oriental Mindoro, Philippines</p>
         </div>
       </footer>
+
+      {/* ── Accomplishment Detail Modal ─────────────────────────────────────── */}
+      {selectedAccomplishment && (() => {
+        const photos = getReportPhotoUrls(selectedAccomplishment)
+        const location = selectedAccomplishment.location_name
+          ?? selectedAccomplishment.event_accomplishment?.site?.name
+          ?? 'Gloria, Oriental Mindoro'
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setSelectedAccomplishment(null)}
+          >
+            <div
+              className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-sm border-b border-gray-100 px-6 py-4 flex items-start justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-700 text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5">
+                    <Award className="w-3 h-3" /> Event Accomplishment Report
+                  </span>
+                  <h3 className="text-lg font-extrabold text-gray-900 leading-snug">
+                    {selectedAccomplishment.title}
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setSelectedAccomplishment(null)}
+                  aria-label="Close accomplishment details"
+                  className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-5">
+                <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-emerald-600" /> {location}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays className="w-4 h-4 text-emerald-600" /> {formatDate(selectedAccomplishment.created_at)}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-emerald-600" /> Documented by <strong>{selectedAccomplishment.user?.name ?? 'Bantay Bakawan'}</strong>
+                  </span>
+                </div>
+
+                {selectedAccomplishment.event_accomplishment && (
+                  <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-4 text-xs text-emerald-900 flex flex-wrap gap-4">
+                    {selectedAccomplishment.event_accomplishment.event?.name && (
+                      <span><strong>Event:</strong> {selectedAccomplishment.event_accomplishment.event.name}</span>
+                    )}
+                    {selectedAccomplishment.event_accomplishment.seedlings_planted != null && (
+                      <span><strong>Seedlings Planted:</strong> {selectedAccomplishment.event_accomplishment.seedlings_planted}</span>
+                    )}
+                    {selectedAccomplishment.event_accomplishment.volunteers_present != null && (
+                      <span><strong>Volunteers Present:</strong> {selectedAccomplishment.event_accomplishment.volunteers_present}</span>
+                    )}
+                  </div>
+                )}
+
+                <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">
+                  {selectedAccomplishment.description}
+                </p>
+
+                {photos.length > 0 && (
+                  <div className={cn('grid gap-3', photos.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2')}>
+                    {photos.map((url, idx) => (
+                      <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-2xl border border-gray-100">
+                        <img
+                          src={url}
+                          alt={`${selectedAccomplishment.title} photo ${idx + 1}`}
+                          className="w-full h-56 object-cover hover:scale-105 transition-transform duration-300"
+                        />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }

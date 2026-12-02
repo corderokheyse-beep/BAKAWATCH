@@ -42,13 +42,18 @@ class ReportController extends Controller
                   ->orWhere('description', 'like', "%{$request->search}%");
             }));
 
-        // Non-admin users only see approved reports (unless viewing their own)
+        // Non-admin users only see approved reports (unless viewing their own),
+        // except permanent Event Accomplishment records which are public by design.
         if (!auth()->check() || auth()->user()->role === 'public') {
-            $query->approved();
+            if ($request->category !== 'event_accomplishment') {
+                $query->approved();
+            }
         } elseif (in_array(auth()->user()->role, ['user', 'volunteer', 'field_worker'])) {
-            $query->where(function ($q) {
-                $q->approved()->orWhere('user_id', auth()->id());
-            });
+            if ($request->category !== 'event_accomplishment') {
+                $query->where(function ($q) {
+                    $q->approved()->orWhere('user_id', auth()->id());
+                });
+            }
         }
         // admin, staff, menro see all reports (no additional filter)
 

@@ -206,9 +206,13 @@ export const fetchMonitoringReference = () =>
   api.get<MonitoringReference>('/reference/monitoring').then(r => r.data)
 
 // Public landing-page aggregate stats (real figures, no auth required)
-import type { PublicStats } from './types'
+import type { PublicStats, Report } from './types'
 export const fetchPublicStats = () =>
   api.get<PublicStats>('/public/stats').then(r => r.data)
+
+export const fetchPublicAccomplishments = (perPage = 6): Promise<Report[]> =>
+  api.get('/reports', { params: { category: 'event_accomplishment', per_page: perPage } })
+    .then(r => toArray<Report>(r.data))
 
 export const createSpecies = (data: Partial<MangroveSpecies>) =>
   api.post<MangroveSpecies>('/species', data).then(r => r.data)
