@@ -107,6 +107,10 @@ class PushDebugController extends Controller
             $result['oauth_attempt'] = 'Exception: ' . $e->getMessage();
         }
 
+        // ML service config check
+        $result['ml_service_url_config'] = config('services.ml.url');
+        $result['ml_service_url_env']    = env('ML_SERVICE_URL', 'NOT_SET');
+
         return response()->json($result);
     }
 }
