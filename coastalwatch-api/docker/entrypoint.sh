@@ -10,6 +10,9 @@ if [ -z "$APP_KEY" ]; then
 fi
 
 # Cache config and routes
+echo "==> Clearing config cache..."
+php artisan config:clear || echo "Config clear failed — continuing"
+
 echo "==> Caching config..."
 php artisan config:cache || echo "Config cache failed — continuing"
 

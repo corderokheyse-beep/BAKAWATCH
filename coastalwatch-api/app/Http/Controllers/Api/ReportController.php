@@ -205,9 +205,10 @@ class ReportController extends Controller
         $fcm = $this->fcm;
         dispatch(function () use ($report, $fcm) {
             try {
-                $admins = User::where('role', 'admin')->get();
-                foreach ($admins as $admin) {
-                    $admin->notify(new NewThreatReportNotification($report));
+                // Notify admin, staff, and menro users with in-app database notification
+                $reviewers = \App\Models\User::whereIn('role', ['admin', 'staff', 'menro'])->get();
+                foreach ($reviewers as $reviewer) {
+                    $reviewer->notify(new NewThreatReportNotification($report));
                 }
                 $fcm->notifyNewReport($report);
             } catch (\Throwable $e) {
