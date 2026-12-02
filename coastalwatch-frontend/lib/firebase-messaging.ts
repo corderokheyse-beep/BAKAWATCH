@@ -1,0 +1,48 @@
+import { getMessaging, getToken, type Messaging } from 'firebase/messaging'
+import { getFirebaseApp } from './firebase'
+
+let messagingInstance: Messaging | null = null
+
+export function getMessagingInstance(): Messaging | null {
+  if (typeof window === 'undefined') return null
+  if (!messagingInstance) {
+    messagingInstance = getMessaging(getFirebaseApp())
+  }
+  return messagingInstance
+}
+
+export async function requestAndRegisterToken(
+  apiBaseUrl: string,
+  authToken: string
+): Promise<void> {
+  try {
+    if (typeof window === 'undefined') return
+    const permission = await Notification.requestPermission()
+    if (permission !== 'granted') return
+
+    const messaging = getMessagingInstance()
+    if (!messaging) return
+
+    const serviceWorkerRegistration = await navigator.serviceWorker.ready
+    const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY
+    const token = await getToken(
+      messaging,
+      vapidKey
+        ? { vapidKey, serviceWorkerRegistration }
+        : { serviceWorkerRegistration }
+    )
+    if (!token) return
+
+    await fetch(`${apiBaseUrl}/auth/fcm-token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({ fcm_token: token }),
+    })
+  } catch (err) {
+    // Push is non-critical — log silently, never throw.
+    console.debug('[FCM] token registration skipped:', err)
+  }
+}

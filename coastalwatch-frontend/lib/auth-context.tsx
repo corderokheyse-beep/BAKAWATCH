@@ -6,6 +6,7 @@ import Cookies from 'js-cookie'
 import api from './api'
 import type { User } from './types'
 import { firebaseSignIn, firebaseRegister, firebaseSignOut, firebaseGoogleSignIn } from './firebase-auth'
+import { usePushNotifications } from './usePushNotifications'
 
 interface AuthContextType {
   user: User | null
@@ -217,6 +218,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Hard redirect to landing page so the Navbar disappears immediately
     window.location.href = '/'
   }
+
+  usePushNotifications(user, token)
 
   return (
     <AuthContext.Provider value={{
