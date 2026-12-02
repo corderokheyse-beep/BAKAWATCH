@@ -11,18 +11,19 @@ import SidebarLayout from '@/components/layout/SidebarLayout'
 import StatCard from '@/components/ui/StatCard'
 import Badge from '@/components/ui/Badge'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { cn, formatDate, resolveImageUrl, getReportPhotoUrls } from '@/lib/utils'
 import type { RestorationSite, GeneratedReport, Report, ReportType, ReportStatus, PaginatedResponse } from '@/lib/types'
 import {
   FileText, AlertTriangle, CheckCircle, XCircle, Clock,
   Download, RefreshCw, Search, X, Eye, Leaf,
-  TreePine, Trash2,
-  BarChart2, FileDown, History,
+  TreePine, Trash2, Calendar, ShieldCheck, Sprout,
+  BarChart2, FileDown, History, Award, MapPin, User as UserIcon,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 // --- Types --------------------------------------------------------------------
-type PageTab = 'generate' | 'review' | 'history'
+type PageTab = 'generate' | 'review' | 'accomplishments' | 'history'
 
 interface ReportPreview {
   total_planted: number; total_alive: number; total_dead: number; survival_rate: number
@@ -72,9 +73,54 @@ interface ReportPreview {
 interface ThreatStats { total: number; pending: number; rejected: number; investigating: number; resolved: number }
 
 const TABS: { key: PageTab; label: string; icon: any }[] = [
-  { key: 'generate', label: 'Generate Report', icon: FileText },
-  { key: 'review',   label: 'Manage Reports', icon: AlertTriangle },
-  { key: 'history',  label: 'Report History',  icon: History },
+  { key: 'generate',        label: 'Generate Report',       icon: FileText },
+  { key: 'review',          label: 'Threat Reports',        icon: AlertTriangle },
+  { key: 'accomplishments', label: 'Accomplishments',       icon: Award },
+  { key: 'history',         label: 'Report History',        icon: History },
+]
+
+const REPORT_TYPE_CARDS: {
+  key: ReportType
+  title: string
+  badge: string
+  description: string
+  icon: any
+}[] = [
+  {
+    key: 'monthly',
+    title: 'Monthly Summary',
+    badge: 'Site & Species',
+    description: 'Plantation counts, survival rate, and species breakdown for a month or all time.',
+    icon: Calendar,
+  },
+  {
+    key: 'lgu',
+    title: 'LGU Executive Report',
+    badge: 'Municipality-Wide',
+    description: 'Gloria-wide restoration totals and survival metrics across a selected date range.',
+    icon: BarChart2,
+  },
+  {
+    key: 'denr',
+    title: 'DENR Compliance',
+    badge: 'Site-Specific',
+    description: 'Official site-level survival, monitoring, and compliance report for DENR review.',
+    icon: ShieldCheck,
+  },
+  {
+    key: 'nursery',
+    title: 'Nursery Inventory',
+    badge: 'Seedling Stock',
+    description: 'Seedlings received, released, mortality, and remaining stock readiness by species.',
+    icon: Sprout,
+  },
+  {
+    key: 'threat_monitoring',
+    title: 'Threat Monitoring',
+    badge: 'Cases & Photos',
+    description: 'Monthly environmental threat cases with before/after photo documentation and timelines.',
+    icon: AlertTriangle,
+  },
 ]
 
 const REPORT_TYPE_LABELS: Record<string, string> = {
@@ -477,8 +523,22 @@ export default function MangroveReportsPage() {
   const [reportToDelete, setReportToDelete] = useState<Report | null>(null)
   const [deletingReportId, setDeletingReportId] = useState<number | null>(null)
 
-  // -- History ---------------------------------------------------------------
+  // -- History & Accomplishments ---------------------------------------------
   const [downloading, setDownloading] = useState<number | null>(null)
+  const [accomplishments, setAccomplishments] = useState<PaginatedResponse<Report> | null>(null)
+  const [accomplishmentsPage, setAccomplishmentsPage] = useState(1)
+  const [accomplishmentsLoading, setAccomplishmentsLoading] = useState(false)
+
+  // -- Smart default dates for Generate Report -------------------------------
+  useEffect(() => {
+    const now = new Date()
+    const yyyy = now.getFullYear()
+    const mm = String(now.getMonth() + 1).padStart(2, '0')
+    const dd = String(now.getDate()).padStart(2, '0')
+    setPeriod(p => p || `${yyyy}-${mm}`)
+    setDateFrom(d => d || `${yyyy}-${mm}-01`)
+    setDateTo(d => d || `${yyyy}-${mm}-${dd}`)
+  }, [])
 
   // -- Auth guard ------------------------------------------------------------
   useEffect(() => {
@@ -503,10 +563,10 @@ export default function MangroveReportsPage() {
 
   const loadThreatStats = useCallback(async () => {
     const [pending, underReview, resolved, total] = await Promise.all([
-      api.get('/reports', { params: { status: 'pending', per_page: 1 } }),
-      api.get('/reports', { params: { status: 'under_review', per_page: 1 } }),
-      api.get('/reports', { params: { status: 'resolved', per_page: 1 } }),
-      api.get('/reports', { params: { per_page: 1 } }),
+      api.get('/reports', { params: { status: 'pending', exclude_type: 'event_accomplishment', per_page: 1 } }),
+      api.get('/reports', { params: { status: 'under_review', exclude_type: 'event_accomplishment', per_page: 1 } }),
+      api.get('/reports', { params: { status: 'resolved', exclude_type: 'event_accomplishment', per_page: 1 } }),
+      api.get('/reports', { params: { exclude_type: 'event_accomplishment', per_page: 1 } }),
     ])
     setStats({
       pending: pending.data.total,
@@ -531,6 +591,7 @@ export default function MangroveReportsPage() {
         params: {
           page: threatPage,
           per_page: 10,
+          exclude_type: 'event_accomplishment',
           search: threatSearch || undefined,
           status: threatStatusFilter || undefined,
           category: threatCategory || undefined,
@@ -580,11 +641,31 @@ export default function MangroveReportsPage() {
     }
   }
 
+  const loadAccomplishments = useCallback(async () => {
+    setAccomplishmentsLoading(true)
+    try {
+      const { data } = await api.get<PaginatedResponse<Report>>('/reports', {
+        params: { category: 'event_accomplishment', page: accomplishmentsPage, per_page: 12 },
+      })
+      setAccomplishments(data)
+    } catch {
+      toast.error('Failed to load accomplishment reports.')
+    } finally {
+      setAccomplishmentsLoading(false)
+    }
+  }, [accomplishmentsPage])
+
   useEffect(() => {
     if (tab === 'review' && user && (user.role === 'menro' || user.role === 'staff')) {
       loadThreats()
     }
   }, [tab, loadThreats, user])
+
+  useEffect(() => {
+    if (tab === 'accomplishments' && user && (user.role === 'menro' || user.role === 'staff')) {
+      loadAccomplishments()
+    }
+  }, [tab, loadAccomplishments, user])
 
   useEffect(() => {
     if (tab === 'history' && user && (user.role === 'menro' || user.role === 'staff')) {
@@ -925,16 +1006,19 @@ export default function MangroveReportsPage() {
 
   return (
     <SidebarLayout title="Reports" subtitle="Mangrove Monitoring Reports">
-      <div className="page-container space-y-6">
+      <div className="page-container space-y-5">
 
-        {/* -- Header -------------------------------------------------------- */}
-        <div>
-          <h1 className="page-title flex items-center gap-2">
-            <FileText className="w-5 h-5 text-primary-600" />
-            Mangrove Reports
-          </h1>
-          <p className="page-subtitle">Generate restoration reports, review community threat submissions, and track report history.</p>
-        </div>
+        <PageHeroBanner
+          badge="REPORTS & ACCOMPLISHMENTS"
+          badgeIcon={FileText}
+          watermarkIcon={FileText}
+          title="Mangrove Reports"
+          subtitle="Generate official PDF/CSV reports, manage community threat cases, and browse permanent Bantay Bakawan accomplishments."
+          pills={[
+            ...(stats ? [{ icon: AlertTriangle, label: `${stats.pending} pending threats` }] : []),
+            { icon: FileText, label: `${history.length} generated reports` },
+          ]}
+        />
 
         {/* -- Stat cards ---------------------------------------------------- */}
         {stats && (
@@ -974,102 +1058,145 @@ export default function MangroveReportsPage() {
             {tab === 'generate' && (
               <div className="space-y-6 animate-fade-in">
 
-                {/* Form */}
-                {(() => { const rt: string = reportType; return (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="label">Report Type</label>
-                    <select className="input" value={reportType}
-                      onChange={e => { setReportType(e.target.value as ReportType); setPreview(null); setGeneratedId(null) }}>
-                      <option value="monthly">Monthly — Site survival & species</option>
-                      <option value="lgu">LGU — Municipality-wide summary</option>
-                      <option value="denr">DENR — Site compliance report</option>
-                      <option value="nursery">Nursery — Seedling inventory & readiness</option>
-                      <option value="threat_monitoring">Threat Monitoring — Cases & before/after</option>
-                    </select>
+                {/* Step 1: Visual Report Type Selector */}
+                <div>
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
+                    Step 1 · Choose Report Type
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    {REPORT_TYPE_CARDS.map(({ key, title, badge, description, icon: CardIcon }) => {
+                      const active = reportType === key
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => { setReportType(key); setPreview(null); setGeneratedId(null); setGenError('') }}
+                          className={cn(
+                            'text-left rounded-2xl border p-4 transition-all duration-150 flex flex-col justify-between gap-2',
+                            active
+                              ? 'border-primary-600 bg-primary-50/70 ring-2 ring-primary-500/20 shadow-sm'
+                              : 'border-gray-200 bg-white hover:border-primary-300 hover:bg-gray-50/60'
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={cn(
+                              'w-9 h-9 rounded-xl flex items-center justify-center shrink-0',
+                              active ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600'
+                            )}>
+                              <CardIcon className="w-4 h-4" />
+                            </span>
+                            <span className={cn(
+                              'text-[10px] font-bold px-2 py-0.5 rounded-full',
+                              active ? 'bg-primary-100 text-primary-800' : 'bg-gray-100 text-gray-500'
+                            )}>
+                              {badge}
+                            </span>
+                          </div>
+                          <div>
+                            <p className={cn('text-sm font-bold', active ? 'text-primary-900' : 'text-gray-900')}>{title}</p>
+                            <p className="text-[11px] text-gray-500 leading-snug mt-1">{description}</p>
+                          </div>
+                        </button>
+                      )
+                    })}
                   </div>
-
-                  {(rt === 'monthly' || rt === 'denr' || rt === 'nursery') && (
-                    <div>
-                      <label className="label">
-                        {rt === 'nursery' ? 'Nursery Site (optional)' : `Site ${rt === 'monthly' ? '(optional)' : '(required)'}`}
-                      </label>
-                      <select className="input" value={siteId} onChange={e => setSiteId(e.target.value)}>
-                        <option value="">All sites</option>
-                        {sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                      </select>
-                    </div>
-                  )}
-
-                  {(rt === 'monthly' || rt === 'nursery' || rt === 'threat_monitoring') && (
-                    <div>
-                      <label className="label">Month (YYYY-MM){rt === 'monthly' ? '' : ' (optional)'}</label>
-                      <input type="month" className="input" value={period} onChange={e => setPeriod(e.target.value)} />
-                    </div>
-                  )}
-
-                  {rt === 'nursery' && (
-                    <div>
-                      <label className="label">Species Filter (optional)</label>
-                      <select className="input" value={speciesName} onChange={e => setSpeciesName(e.target.value)}>
-                        <option value="">All species</option>
-                        {speciesOptions.map(s => (
-                          <option key={s.scientific_name} value={s.scientific_name}>
-                            {s.scientific_name}{s.local_name ? ` (${s.local_name})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {(rt === 'lgu' || rt === 'denr' || rt === 'nursery') && (
-                    <>
-                      <div>
-                        <label className="label">Date From{rt === 'nursery' ? ' (optional)' : ''}</label>
-                        <input type="date" className="input" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
-                      </div>
-                      <div>
-                        <label className="label">Date To{rt === 'nursery' ? ' (optional)' : ''}</label>
-                        <input type="date" className="input" value={dateTo} min={dateFrom} onChange={e => setDateTo(e.target.value)} />
-                      </div>
-                    </>
-                  )}
                 </div>
-                ) })()}
 
-                {genError && (
-                  <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700">
-                    <XCircle className="w-4 h-4 shrink-0" /> {genError}
-                  </div>
-                )}
+                {/* Step 2: Parameters */}
+                {(() => {
+                  const rt: string = reportType
+                  const missingDenr = rt === 'denr' && (!siteId || !dateFrom || !dateTo)
+                  const missingLgu  = rt === 'lgu' && (!dateFrom || !dateTo)
+                  const canGenerate = !missingDenr && !missingLgu
+                  return (
+                    <div className="rounded-2xl border border-gray-200 bg-gray-50/60 p-5 space-y-4">
+                      <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                        Step 2 · Configure Scope &amp; Period
+                      </p>
 
-                <div className="flex gap-3">
-                  {(() => {
-                    // Required-field gating per report type.
-                    const canGenerate =
-                      reportType === 'denr' ? Boolean(siteId && dateFrom && dateTo)
-                      : reportType === 'lgu' ? Boolean(dateFrom && dateTo)
-                      : true // monthly & nursery have no hard-required fields
-                    return (
-                  <button onClick={handleGenerate} disabled={generating || !canGenerate} className="btn-primary gap-2">
-                    <RefreshCw className={cn('w-4 h-4', generating && 'animate-spin')} />
-                    {generating ? 'Generating…' : 'Generate Report'}
-                  </button>
-                    )
-                  })()}
-                  {generatedId && (
-                    <button onClick={handleExportCSV} disabled={exporting !== null} className="btn-secondary gap-2">
-                      <FileDown className="w-4 h-4" />
-                      {exporting === 'csv' ? 'Downloading…' : 'Export CSV'}
-                    </button>
-                  )}
-                  {preview && (
-                    <button onClick={handleExportPDF} disabled={exporting !== null} className="btn-secondary gap-2">
-                      <Download className="w-4 h-4" />
-                      {exporting === 'pdf' ? 'Generating PDF…' : 'Export PDF'}
-                    </button>
-                  )}
-                </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {(rt === 'monthly' || rt === 'denr' || rt === 'nursery') && (
+                          <div>
+                            <label className="label">
+                              {rt === 'nursery' ? 'Nursery Site (optional)' : `Restoration Site ${rt === 'denr' ? '*' : '(optional)'}`}
+                            </label>
+                            <select className="input bg-white" value={siteId} onChange={e => setSiteId(e.target.value)}>
+                              <option value="">{rt === 'denr' ? 'Select a restoration site…' : 'All sites (Municipality-wide)'}</option>
+                              {sites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                            </select>
+                          </div>
+                        )}
+
+                        {(rt === 'monthly' || rt === 'nursery' || rt === 'threat_monitoring') && (
+                          <div>
+                            <label className="label">Month {rt === 'monthly' ? '' : '(optional)'}</label>
+                            <input type="month" className="input bg-white" value={period} onChange={e => setPeriod(e.target.value)} />
+                          </div>
+                        )}
+
+                        {rt === 'nursery' && (
+                          <div>
+                            <label className="label">Species Filter (optional)</label>
+                            <select className="input bg-white" value={speciesName} onChange={e => setSpeciesName(e.target.value)}>
+                              <option value="">All species</option>
+                              {speciesOptions.map(s => (
+                                <option key={s.scientific_name} value={s.scientific_name}>
+                                  {s.scientific_name}{s.local_name ? ` (${s.local_name})` : ''}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+
+                        {(rt === 'lgu' || rt === 'denr' || rt === 'nursery') && (
+                          <>
+                            <div>
+                              <label className="label">Date From {rt === 'nursery' ? '(optional)' : '*'}</label>
+                              <input type="date" className="input bg-white" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+                            </div>
+                            <div>
+                              <label className="label">Date To {rt === 'nursery' ? '(optional)' : '*'}</label>
+                              <input type="date" className="input bg-white" value={dateTo} min={dateFrom} onChange={e => setDateTo(e.target.value)} />
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {!canGenerate && (
+                        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2">
+                          {rt === 'denr'
+                            ? 'Select a Restoration Site, Date From, and Date To to generate a DENR Compliance Report.'
+                            : 'Select Date From and Date To to generate an LGU Executive Report.'}
+                        </p>
+                      )}
+
+                      {genError && (
+                        <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700">
+                          <XCircle className="w-4 h-4 shrink-0" /> {genError}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <button onClick={handleGenerate} disabled={generating || !canGenerate} className="btn-primary gap-2">
+                          <RefreshCw className={cn('w-4 h-4', generating && 'animate-spin')} />
+                          {generating ? 'Generating…' : 'Generate & Preview Report'}
+                        </button>
+                        {preview && (
+                          <button onClick={handleExportPDF} disabled={exporting !== null} className="btn-secondary gap-2 border-primary-300 text-primary-700">
+                            <Download className="w-4 h-4" />
+                            {exporting === 'pdf' ? 'Generating PDF…' : 'Download Official PDF'}
+                          </button>
+                        )}
+                        {generatedId && (
+                          <button onClick={handleExportCSV} disabled={exporting !== null} className="btn-secondary gap-2">
+                            <FileDown className="w-4 h-4" />
+                            {exporting === 'csv' ? 'Downloading…' : 'Export CSV'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })()}
 
                 {/* -- Preview panel ---------------------------------------- */}
                 {preview && (
@@ -1443,7 +1570,6 @@ export default function MangroveReportsPage() {
                   <select className="input w-36" value={threatCategory}
                     onChange={e => { setThreatCategory(e.target.value); setThreatPage(1) }}>
                     <option value="">All categories</option>
-                    <option value="event_accomplishment">Event Accomplishment Report</option>
                     <option value="damage">Damage</option>
                     <option value="pollution">Pollution</option>
                     <option value="wildlife">Wildlife</option>
@@ -1626,6 +1752,116 @@ export default function MangroveReportsPage() {
                 )}
               </div>
             )}
+            {/* -- ACCOMPLISHMENTS TAB (Permanent, non-deletable records) --- */}
+            {tab === 'accomplishments' && (
+              <div className="space-y-4 animate-fade-in">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/50 px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                      <Award className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-emerald-950">Event &amp; Field Accomplishment Reports</p>
+                      <p className="text-xs text-emerald-700">Permanent official records of completed planting, IEC, and DENR/Bantay Bakawan activities (protected from deletion).</p>
+                    </div>
+                  </div>
+                  <button onClick={loadAccomplishments} disabled={accomplishmentsLoading} className="btn-secondary text-xs gap-1.5">
+                    <RefreshCw className={cn('w-3.5 h-3.5', accomplishmentsLoading && 'animate-spin')} />
+                    Refresh
+                  </button>
+                </div>
+
+                {accomplishmentsLoading ? (
+                  <div className="flex justify-center py-12"><LoadingSpinner /></div>
+                ) : !accomplishments?.data?.length ? (
+                  <div className="text-center py-14 rounded-2xl border border-dashed border-gray-200">
+                    <Award className="w-10 h-10 text-gray-300 mx-auto mb-2" />
+                    <p className="text-sm font-semibold text-gray-600">No accomplishment reports yet</p>
+                    <p className="text-xs text-gray-400 mt-1">Completed event and field activity reports will appear here.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {accomplishments.data.map(acc => {
+                      const photos = getReportPhotoUrls(acc)
+                      return (
+                        <article key={acc.id} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm space-y-3 hover:border-emerald-200 transition-colors">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <Award className="w-3 h-3" /> Official Accomplishment
+                              </span>
+                              <h3 className="text-base font-bold text-gray-900 mt-1.5 leading-snug">{acc.title}</h3>
+                            </div>
+                            <span className="text-xs font-mono text-gray-400 shrink-0">#{acc.id}</span>
+                          </div>
+
+                          <p className="text-sm text-gray-600 leading-relaxed">{acc.description}</p>
+
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+                            {acc.location_name && (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="w-3.5 h-3.5 text-primary-600" /> {acc.location_name}
+                              </span>
+                            )}
+                            {acc.user?.name && (
+                              <span className="inline-flex items-center gap-1">
+                                <UserIcon className="w-3.5 h-3.5 text-gray-400" /> {acc.user.name}
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="w-3.5 h-3.5 text-gray-400" /> {acc.created_at.split('T')[0]}
+                            </span>
+                          </div>
+
+                          {acc.event_accomplishment && (
+                            <div className="rounded-xl bg-emerald-50/60 border border-emerald-100 p-3 text-xs text-emerald-900 space-y-1">
+                              <p><strong>Event:</strong> {acc.event_accomplishment.event?.name ?? '—'}</p>
+                              <p>
+                                <strong>Site:</strong> {acc.event_accomplishment.site?.name ?? '—'}
+                                {acc.event_accomplishment.seedlings_planted != null && (
+                                  <> · <strong>Seedlings Planted:</strong> {acc.event_accomplishment.seedlings_planted}</>
+                                )}
+                                {acc.event_accomplishment.volunteers_present != null && (
+                                  <> · <strong>Volunteers:</strong> {acc.event_accomplishment.volunteers_present}</>
+                                )}
+                              </p>
+                            </div>
+                          )}
+
+                          {photos.length > 0 && (
+                            <div className={cn('grid gap-2 pt-1', photos.length === 1 ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3')}>
+                              {photos.map((url, idx) => (
+                                <img
+                                  key={url}
+                                  src={url}
+                                  alt={`${acc.title} photo ${idx + 1}`}
+                                  className="w-full h-32 object-cover rounded-xl border border-gray-100"
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {accomplishments && accomplishments.last_page > 1 && (
+                  <div className="flex items-center justify-between text-sm">
+                    <p className="text-gray-400">
+                      Page {accomplishments.current_page} of {accomplishments.last_page} · {accomplishments.total} records
+                    </p>
+                    <div className="flex gap-2">
+                      <button disabled={accomplishmentsPage <= 1} onClick={() => setAccomplishmentsPage(p => p - 1)}
+                        className="btn-secondary text-xs py-1.5 px-3 disabled:opacity-40">Prev</button>
+                      <button disabled={accomplishmentsPage >= accomplishments.last_page} onClick={() => setAccomplishmentsPage(p => p + 1)}
+                        className="btn-secondary text-xs py-1.5 px-3 disabled:opacity-40">Next</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* -- HISTORY TAB ----------------------------------------------- */}
             {tab === 'history' && (
               <div className="space-y-4 animate-fade-in">

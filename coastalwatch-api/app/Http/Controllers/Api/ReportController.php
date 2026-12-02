@@ -34,6 +34,7 @@ class ReportController extends Controller
             ->when($request->status, fn($q) => $q->where('status', $request->status))
             ->when($request->category === 'event_accomplishment', fn($q) => $q->where('report_type', 'event_accomplishment'))
             ->when($request->category && $request->category !== 'event_accomplishment', fn($q) => $q->where('category', $request->category))
+            ->when($request->exclude_type, fn($q) => $q->where(fn($sub) => $sub->whereNull('report_type')->orWhere('report_type', '!=', $request->exclude_type)))
             ->when($request->date_from, fn($q) => $q->whereDate('created_at', '>=', $request->date_from))
             ->when($request->date_to, fn($q) => $q->whereDate('created_at', '<=', $request->date_to))
             ->when($request->search, fn($q) => $q->where(function ($q) use ($request) {
@@ -675,6 +676,12 @@ class ReportController extends Controller
     public function destroy(Report $report): JsonResponse
     {
         $this->authorize('delete', $report);
+
+        if ($report->report_type === 'event_accomplishment') {
+            return response()->json([
+                'message' => 'Event accomplishment reports are permanent records and cannot be deleted.',
+            ], 403);
+        }
 
         $publicIds = collect($report->photos ?? [])
             ->pluck('public_id')

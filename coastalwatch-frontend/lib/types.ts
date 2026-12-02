@@ -345,7 +345,7 @@ export interface EventRegistration {
   created_at: string
 }
 
-export type ReportType = 'monthly' | 'lgu' | 'denr' | 'nursery'
+export type ReportType = 'monthly' | 'lgu' | 'denr' | 'nursery' | 'threat_monitoring'
 
 export interface GeneratedReport {
   id: number
