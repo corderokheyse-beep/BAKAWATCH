@@ -82,11 +82,12 @@ self.addEventListener('push', function(event) {
   const body  = notification.body  || data.body  || 'You have a new notification.';
   const url   = notification.click_action || data.url || data.click_action || '/';
 
+  const tagSuffix = data.report_id || data.event_id || data.request_id || Date.now();
   const options = {
     body,
     icon:              '/images/bakawatch-logo.png',
-    badge:             '/images/bakawatch-logo.png',
-    tag:               data.type || 'bakawatch-push',
+    badge:             '/images/pwa-192.png',
+    tag:               `${data.type || 'bakawatch-push'}-${tagSuffix}`,
     data:              { url },
     vibrate:           [300, 100, 300, 100, 300],
     requireInteraction: false,

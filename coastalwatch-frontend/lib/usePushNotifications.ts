@@ -24,7 +24,24 @@ export function usePushNotifications(user: User | null, token: string | null): v
     navigator.serviceWorker?.addEventListener('controllerchange', handleSWUpdate)
 
     const unsubscribe = subscribeForegroundMessages((title, body) => {
-      toast(body ? `${title}: ${body}` : title, { icon: '🔔' })
+      toast.success(body ? `${title}: ${body}` : title)
+
+      // Also show a native OS/Desktop/Mobile notification when permission is granted
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        const opts: NotificationOptions = {
+          body: body || 'You have a new BAKAWATCH notification.',
+          icon: '/images/bakawatch-logo.png',
+          badge: '/images/pwa-192.png',
+          tag: `bakawatch-fg-${Date.now()}`,
+        }
+        if (navigator.serviceWorker?.ready) {
+          navigator.serviceWorker.ready
+            .then((reg) => reg.showNotification(title, opts))
+            .catch(() => { try { new Notification(title, opts) } catch {} })
+        } else {
+          try { new Notification(title, opts) } catch {}
+        }
+      }
     })
 
     return () => {

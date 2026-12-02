@@ -222,36 +222,36 @@ export default function StaffDashboardPage() {
         {/* ── Reports (Threat & Growth Monitoring) — full width ───────────── */}
         <div className="reveal bg-white rounded-2xl border border-gray-100 shadow-card overflow-hidden
                         transition-all duration-300 hover:shadow-[0_8px_32px_rgba(0,0,0,0.09)]">
-          {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-amber-50/60 to-white">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center">
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
+          {/* Header — matches Planting Events card design */}
+          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-primary-50/70 to-emerald-50/40">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-primary-100 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4 text-primary-700" />
               </div>
               <div>
                 <p className="text-sm font-bold text-gray-900">Reports</p>
-                <p className="text-xs text-gray-400">Threat &amp; Growth Monitoring — Pending, Reviewing, Resolved</p>
+                <p className="text-xs text-gray-500">Threat &amp; Growth Monitoring — Pending, Reviewing, Resolved</p>
               </div>
             </div>
             <Link href="/reports/mangrove"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700 transition-colors group">
-              All reports
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700 transition-colors group shrink-0">
+              Manage
               <ChevronRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
 
-          {/* Body */}
-          <div className="p-4">
+          {/* Body — 2-column card grid */}
+          <div className="p-5">
             {visibleReports.length === 0 ? (
-              <div className="text-center py-12">
-                <div className="w-14 h-14 rounded-2xl bg-green-50 flex items-center justify-center mx-auto mb-3 animate-float">
-                  <CheckCircle className="w-7 h-7 text-green-500" />
+              <div className="text-center py-10">
+                <div className="w-12 h-12 rounded-2xl bg-primary-50 flex items-center justify-center mx-auto mb-3 animate-float">
+                  <CheckCircle className="w-6 h-6 text-primary-600" />
                 </div>
                 <p className="text-sm font-semibold text-gray-700">All caught up</p>
                 <p className="text-xs text-gray-400 mt-1">No reports to show right now.</p>
               </div>
             ) : (
-              <div className="space-y-2 stagger max-h-[36rem] overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 stagger max-h-[34rem] overflow-y-auto pr-1">
                 {visibleReports.map((report: any) => {
                   const bucket = statusBucket(report.status)
                   const isPending = bucket === 'pending' || bucket === 'reviewing'
@@ -261,77 +261,61 @@ export default function StaffDashboardPage() {
                   <div key={report.id}
                     onClick={() => handleReportRowClick(report)}
                     className={cn(
-                      'group flex items-start gap-3 p-3.5 rounded-xl border border-transparent',
+                      'group flex flex-col justify-between gap-3 p-4 rounded-xl border border-gray-100 bg-white',
                       'transition-all duration-200 ease-out cursor-pointer',
-                      'hover:border-amber-200 hover:bg-amber-50/40 hover:shadow-sm hover:-translate-y-0.5',
+                      'hover:border-primary-200 hover:bg-primary-50/20 hover:shadow-sm hover:-translate-y-0.5',
                       reviewing === report.id && 'opacity-50 pointer-events-none',
                     )}>
-                    <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center shrink-0 mt-0.5
-                                    group-hover:bg-amber-100 transition-colors duration-200">
-                      <AlertTriangle className="w-4 h-4 text-amber-500" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-900 truncate group-hover:text-amber-900 transition-colors">
-                        {report.title}
-                      </p>
-                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                        <span className={cn('text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full border', statusPill.cls)}>
-                          {statusPill.label}
-                        </span>
-                        <span className={cn('text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full border', SEVERITY_PILL[sev] ?? SEVERITY_PILL.medium)}>
-                          {sev}
-                        </span>
-                        <Badge label={report.category} type="category" />
-                        <span className="text-xs text-gray-400">{timeAgo(report.created_at)}</span>
-                        {report.location_name && (
-                          <span className="text-xs text-gray-400 truncate hidden sm:block">
-                            · {report.location_name}
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-500 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <AlertTriangle className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-bold text-gray-900 truncate group-hover:text-primary-700 transition-colors">
+                          {report.title}
+                        </p>
+                        <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                          <span className={cn('text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border', statusPill.cls)}>
+                            {statusPill.label}
                           </span>
-                        )}
-                        {(report.latitude || report.lat) && (
-                          <span className="text-xs text-primary-500 flex items-center gap-0.5 font-medium">
-                            <MapPin className="w-3 h-3" /> View on map
+                          <span className={cn('text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border', SEVERITY_PILL[sev] ?? SEVERITY_PILL.medium)}>
+                            {sev}
                           </span>
-                        )}
+                          <Badge label={report.category} type="category" />
+                        </div>
+                        <div className="flex items-center gap-2 mt-2 text-xs text-gray-400 flex-wrap">
+                          <span className="whitespace-nowrap">{timeAgo(report.created_at)}</span>
+                          {report.location_name && (
+                            <span className="truncate max-w-[12rem]">· {report.location_name}</span>
+                          )}
+                          {(report.latitude || report.lat) && (
+                            <span className="text-primary-600 inline-flex items-center gap-0.5 font-medium whitespace-nowrap">
+                              <MapPin className="w-3 h-3" /> View on map
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                     {isPending && (
-                      <>
-                        <div className="flex gap-1.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                             onClick={e => e.stopPropagation()}>
-                          <button
-                            onClick={() => reviewReport(report.id, 'resolved')}
-                            disabled={reviewing === report.id}
-                            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-green-50 text-green-700
-                                       hover:bg-green-100 hover:shadow-sm text-xs font-semibold
-                                       transition-all duration-150 disabled:opacity-50 active:scale-95"
-                          >
-                            <CheckCircle className="w-3.5 h-3.5" /> Resolved
-                          </button>
-                          <button
-                            onClick={() => reviewReport(report.id, 'under_review')}
-                            disabled={reviewing === report.id}
-                            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700
-                                       hover:bg-red-100 hover:shadow-sm text-xs font-semibold
-                                       transition-all duration-150 disabled:opacity-50 active:scale-95"
-                          >
-                            <Search className="w-3.5 h-3.5" /> Under Review
-                          </button>
-                        </div>
-                        {/* Always-visible buttons on mobile */}
-                        <div className="flex gap-1.5 shrink-0 sm:hidden"
-                             onClick={e => e.stopPropagation()}>
-                          <button onClick={() => reviewReport(report.id, 'resolved')} disabled={reviewing === report.id}
-                            title="Resolved"
-                            className="p-1.5 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 transition-colors disabled:opacity-50">
-                            <CheckCircle className="w-4 h-4" />
-                          </button>
-                          <button onClick={() => reviewReport(report.id, 'under_review')} disabled={reviewing === report.id}
-                            className="p-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 transition-colors disabled:opacity-50">
-                            <Search className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </>
+                      <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-gray-100"
+                           onClick={e => e.stopPropagation()}>
+                        <button
+                          onClick={() => reviewReport(report.id, 'resolved')}
+                          disabled={reviewing === report.id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-green-50 text-green-700
+                                     hover:bg-green-100 text-xs font-semibold transition-all duration-150 disabled:opacity-50"
+                        >
+                          <CheckCircle className="w-3.5 h-3.5" /> Resolved
+                        </button>
+                        <button
+                          onClick={() => reviewReport(report.id, 'under_review')}
+                          disabled={reviewing === report.id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700
+                                     hover:bg-amber-100 text-xs font-semibold transition-all duration-150 disabled:opacity-50"
+                        >
+                          <Search className="w-3.5 h-3.5" /> Under Review
+                        </button>
+                      </div>
                     )}
                   </div>
                   )
