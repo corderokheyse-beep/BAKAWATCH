@@ -30,7 +30,7 @@ class FcmService
      */
     private function getAccessToken(): ?string
     {
-        return Cache::remember('fcm_oauth_token_v3', 3000, function () {
+        return Cache::remember('fcm_oauth_token_v4', 3000, function () {
             $credJson = env('FIREBASE_CREDENTIALS_JSON', '');
             $credPath = env('FIREBASE_CREDENTIALS', '');
 
@@ -93,8 +93,7 @@ class FcmService
             if (strpos($privateKey, "-----BEGIN PRIVATE KEY-----\n") === false) {
                 $privateKey = str_replace('-----BEGIN PRIVATE KEY-----', "-----BEGIN PRIVATE KEY-----\n", $privateKey);
                 $privateKey = str_replace('-----END PRIVATE KEY-----', "\n-----END PRIVATE KEY-----", $privateKey);
-            }
-            $scope       = 'https://www.googleapis.com/auth/firebase.messaging';
+            }            $scope       = 'https://www.googleapis.com/auth/firebase.messaging';
 
             if (empty($clientEmail) || empty($privateKey)) {
                 Log::warning('[FCM] Service account JSON is missing client_email or private_key.');
