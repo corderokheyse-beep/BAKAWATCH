@@ -333,9 +333,11 @@ class FcmService
             return false;
         }
 
-        $endpoint   = "https://fcm.googleapis.com/v1/projects/{$creds['project_id']}/messages:send";
-        $stringData = array_map('strval', $data);
-        $payload    = [
+        $endpoint    = "https://fcm.googleapis.com/v1/projects/{$creds['project_id']}/messages:send";
+        $stringData  = array_map('strval', $data);
+        $resolvedUrl = $this->resolveNotificationUrl($stringData);
+        $stringData['url'] = $resolvedUrl;
+        $payload     = [
             'message' => [
                 'token'        => $token,
                 'notification' => [
@@ -357,15 +359,18 @@ class FcmService
                 ],
                 'webpush' => [
                     'headers' => ['Urgency' => 'high', 'TTL' => '86400'],
+                    'fcm_options' => [
+                        'link' => $resolvedUrl,
+                    ],
                     'notification' => [
                         'title'              => $title,
                         'body'               => $body,
                         'icon'               => '/images/bakawatch-logo.png',
-                        'badge'              => '/images/bakawatch-logo.png',
+                        'badge'              => '/images/pwa-192.png',
                         'requireInteraction' => false,
                         'silent'             => false,
                         'vibrate'            => [300, 100, 300],
-                        'data'               => array_merge($stringData, ['url' => '/']),
+                        'data'               => $stringData,
                     ],
                 ],
             ],
@@ -404,6 +409,11 @@ class FcmService
                 $this->lastError = 'FCM API error (HTTP 401 THIRD_PARTY_AUTH_ERROR): Browser push service rejected VAPID auth. Verify NEXT_PUBLIC_FIREBASE_VAPID_KEY in Vercel matches Firebase Console -> Cloud Messaging -> Web Push certificates, then clear site data and reload.';
             } else {
                 $this->lastError = "FCM API error (HTTP {$response->status()} {$errCode}): {$errMsg}";
+            }
+            if (in_array($errCode, ['UNREGISTERED', 'INVALID_ARGUMENT'], true) || $response->status() === 404) {
+                try {
+                    \App\Models\User::where('fcm_token', $token)->update(['fcm_token' => null]);
+                } catch (\Throwable) {}
             }
             Log::warning('[FCM] Send failed (' . $response->status() . '): ' . $response->body());
 
@@ -535,8 +545,9 @@ class FcmService
      */
     public function notifyEventUpdate(\App\Models\PlantingEvent $event, string $message): void
     {
-        // Notify all field_worker + volunteer
+        // Notify all active field_worker + volunteer
         $tokens = \App\Models\User::whereIn('role', ['field_worker', 'volunteer'])
+            ->where('is_active', true)
             ->whereNotNull('fcm_token')
             ->pluck('fcm_token')
             ->toArray();
@@ -549,5 +560,28 @@ class FcmService
                 ['type' => 'event_update', 'event_id' => (string) $event->id]
             );
         }
+    }
+
+    /**
+     * Resolve an accurate deep-link route for push notification clicks.
+     */
+    private function resolveNotificationUrl(array $data): string
+    {
+        if (! empty($data['url'])) {
+            return $data['url'];
+        }
+
+        $type = $data['type'] ?? '';
+        return match (true) {
+            in_array($type, ['new_report', 'report_status'], true) && ! empty($data['report_id'])
+                => '/reports/' . $data['report_id'],
+            $type === 'plantation_flagged' && ! empty($data['record_id'])
+                => '/plantation/' . $data['record_id'],
+            str_starts_with($type, 'event_request_')
+                => '/events?tab=requests',
+            in_array($type, ['new_event', 'event_update', 'event_cancelled', 'event_deleted', 'event_registration'], true)
+                => '/events',
+            default => '/dashboard',
+        };
     }
 }

@@ -22,7 +22,7 @@ import {
   Leaf, FileText, ChevronRight,
   MapPin, CalendarDays, ClipboardCheck,
   CheckCircle, XCircle, Clock, Plus,
-  AlertTriangle, Users, Sparkles, Sprout, Inbox, Search, Trash2, Bell,
+  AlertTriangle, Users, Sparkles, Sprout, Inbox, Search, Trash2,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -60,7 +60,6 @@ export default function MenroDashboardPage() {
   const [reviewing, setReviewing]           = useState<number | null>(null)
   const [reportToDelete, setReportToDelete] = useState<{ id: number; title: string } | null>(null)
   const [deletingReport, setDeletingReport] = useState(false)
-  const [testingPush, setTestingPush]       = useState<boolean>(false)
 
   useEffect(() => {
     if (authLoading) return
@@ -242,27 +241,7 @@ export default function MenroDashboardPage() {
                 <Plus className="w-4 h-4" />
                 New Event
               </Link>
-              <button
-                type="button"
-                disabled={testingPush}
-                onClick={async () => {
-                  setTestingPush(true)
-                  try {
-                  await api.post('/push/test')
-                  toast.success('Test push sent! Check your mobile device.')
-                } catch (err: any) {
-                  const msg = err?.response?.data?.message ?? 'Push failed — check server logs.'
-                  toast.error(msg)
-                } finally {
-                  setTestingPush(false)
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/25 disabled:opacity-50"
-            >
-              <Bell className="w-4 h-4" />
-              {testingPush ? 'Sending…' : 'Test Push'}
-            </button>
-          </>
+            </>
           }
         />
 

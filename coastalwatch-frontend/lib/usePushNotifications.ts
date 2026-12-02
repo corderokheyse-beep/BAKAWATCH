@@ -23,7 +23,7 @@ export function usePushNotifications(user: User | null, token: string | null): v
     }
     navigator.serviceWorker?.addEventListener('controllerchange', handleSWUpdate)
 
-    const unsubscribe = subscribeForegroundMessages((title, body) => {
+    const unsubscribe = subscribeForegroundMessages((title, body, url = '/') => {
       toast.success(body ? `${title}: ${body}` : title)
 
       // Also show a native OS/Desktop/Mobile notification when permission is granted
@@ -33,13 +33,22 @@ export function usePushNotifications(user: User | null, token: string | null): v
           icon: '/images/bakawatch-logo.png',
           badge: '/images/pwa-192.png',
           tag: `bakawatch-fg-${Date.now()}`,
+          data: { url },
         }
         if (navigator.serviceWorker?.ready) {
           navigator.serviceWorker.ready
             .then((reg) => reg.showNotification(title, opts))
-            .catch(() => { try { new Notification(title, opts) } catch {} })
+            .catch(() => {
+              try {
+                const n = new Notification(title, opts)
+                n.onclick = () => { window.focus(); if (url && url !== '/') window.location.href = url }
+              } catch {}
+            })
         } else {
-          try { new Notification(title, opts) } catch {}
+          try {
+            const n = new Notification(title, opts)
+            n.onclick = () => { window.focus(); if (url && url !== '/') window.location.href = url }
+          } catch {}
         }
       }
     })

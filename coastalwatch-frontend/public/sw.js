@@ -109,7 +109,12 @@ self.addEventListener('notificationclick', function(event) {
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
       for (const client of clientList) {
-        if ('focus' in client) return client.focus();
+        if ('focus' in client) {
+          if (url && url !== '/' && 'navigate' in client) {
+            return client.navigate(url).then((c) => (c ? c.focus() : client.focus())).catch(() => client.focus());
+          }
+          return client.focus();
+        }
       }
       if (clients.openWindow) return clients.openWindow(url);
     })

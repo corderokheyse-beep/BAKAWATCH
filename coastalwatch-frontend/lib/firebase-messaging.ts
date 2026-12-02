@@ -71,7 +71,7 @@ export async function requestAndRegisterToken(
 }
 
 export function subscribeForegroundMessages(
-  onNotify: (title: string, body: string) => void
+  onNotify: (title: string, body: string, url?: string) => void
 ): () => void {
   try {
     const messaging = getMessagingInstance()
@@ -80,7 +80,8 @@ export function subscribeForegroundMessages(
     return onMessage(messaging, (payload) => {
       const title = payload.notification?.title ?? payload.data?.title ?? 'BAKAWATCH'
       const body  = payload.notification?.body ?? payload.data?.body ?? ''
-      onNotify(title, body)
+      const url   = payload.data?.url ?? '/'
+      onNotify(title, body, url)
     })
   } catch {
     return () => {}
