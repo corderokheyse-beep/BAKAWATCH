@@ -57,11 +57,13 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) => {
       const network = fetch(request)
         .then((res) => {
-          const copy = res.clone()
-          caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {})
+          if (res && res.status < 400) {
+            const copy = res.clone()
+            caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {})
+          }
           return res
         })
-        .catch(() => cached)
+        .catch(() => cached || new Response('', { status: 503 }))
       return cached || network
     })
   )
