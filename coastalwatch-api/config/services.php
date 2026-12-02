@@ -56,8 +56,11 @@ return [
     // credentials file (FIREBASE_CREDENTIALS) is only needed for privileged
     // Admin operations; plain ID-token verification uses Google's public certs.
     'firebase' => [
-        'project_id'  => env('FIREBASE_PROJECT_ID', ''),
-        'credentials' => env('FIREBASE_CREDENTIALS', ''),
+        'project_id'       => env('FIREBASE_PROJECT_ID', ''),
+        'credentials'      => env('FIREBASE_CREDENTIALS', ''),
+        'credentials_json' => env('FIREBASE_CREDENTIALS_JSON', ''),
+        'client_email'     => env('FIREBASE_CLIENT_EMAIL', ''),
+        'private_key'      => env('FIREBASE_PRIVATE_KEY', ''),
     ],
 
 ];

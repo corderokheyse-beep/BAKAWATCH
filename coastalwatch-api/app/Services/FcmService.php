@@ -9,131 +9,291 @@ use Illuminate\Support\Facades\Log;
 /**
  * Firebase Cloud Messaging (FCM) v1 HTTP API service.
  *
- * Authentication uses a service account JSON file (OAuth2 / JWT flow).
- * Set FIREBASE_CREDENTIALS in .env to the absolute path of the service
- * account JSON file downloaded from the Firebase console.
+ * Supports three credential sources via config/services.php (compatible with
+ * `php artisan config:cache`):
+ *   1. FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY
+ *   2. FIREBASE_CREDENTIALS_JSON (raw or escaped service-account JSON)
+ *   3. FIREBASE_CREDENTIALS (path to service-account JSON file)
  */
 class FcmService
 {
-    private string $projectId = 'bakawatch-9b315';
-    private string $fcmEndpoint;
+    private const DEFAULT_PROJECT_ID = 'bakawatch-9b315';
+    private const DEFAULT_TOKEN_URI  = 'https://oauth2.googleapis.com/token';
+    private const FCM_SCOPE          = 'https://www.googleapis.com/auth/firebase.messaging';
 
-    public function __construct()
+    private ?string $lastError = null;
+    private ?string $lastErrorCode = null;
+
+    public function getLastError(): ?string
     {
-        $this->fcmEndpoint = "https://fcm.googleapis.com/v1/projects/{$this->projectId}/messages:send";
+        return $this->lastError;
     }
 
-    // ── OAuth2 ──────────────────────────────────────────────────────────────
+    public function getLastErrorCode(): ?string
+    {
+        return $this->lastErrorCode;
+    }
+
+    // ── Credentials & OAuth2 ────────────────────────────────────────────────
 
     /**
-     * Obtain a valid OAuth2 access token, cached for 50 minutes.
+     * Resolve and validate Firebase service account credentials from config.
+     *
+     * @return array{client_email:string, private_key:string, token_uri:string, project_id:string}|null
      */
-    private function getAccessToken(): ?string
+    public function resolveCredentials(): ?array
     {
-        return Cache::remember('fcm_oauth_token_v5', 3000, function () {
-            $credJson = env('FIREBASE_CREDENTIALS_JSON', '');
-            $credPath = env('FIREBASE_CREDENTIALS', '');
+        $configProjectId = trim((string) (config('services.firebase.project_id') ?: env('FIREBASE_PROJECT_ID', '')));
+        $envEmail        = trim((string) (config('services.firebase.client_email') ?: env('FIREBASE_CLIENT_EMAIL', '')));
+        $envKey          = (string) (config('services.firebase.private_key') ?: env('FIREBASE_PRIVATE_KEY', ''));
+        $credJson        = trim((string) (config('services.firebase.credentials_json') ?: env('FIREBASE_CREDENTIALS_JSON', '')));
+        $credPath        = trim((string) (config('services.firebase.credentials') ?: env('FIREBASE_CREDENTIALS', '')));
 
-            // Support three formats:
-            // 1. FIREBASE_CREDENTIALS_JSON = raw JSON string (cloud deployments)
-            // 2. Individual FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY vars (most reliable for cloud)
-            // 3. FIREBASE_CREDENTIALS = absolute path to JSON file (local dev)
+        $notes = [];
 
-            $clientEmail = null;
-            $privateKey  = null;
-            $tokenUri    = 'https://oauth2.googleapis.com/token';
-
-            // Option 2 — individual env vars (most reliable, no JSON escaping issues)
-            $envEmail = env('FIREBASE_CLIENT_EMAIL', '');
-            $envKey   = env('FIREBASE_PRIVATE_KEY', '');
-            if (! empty($envEmail) && ! empty($envKey)) {
-                $clientEmail = $envEmail;
-                // Render may store \n as literal \\n — convert back
-                $privateKey  = str_replace('\\n', "\n", $envKey);
-            }
-
-            // Option 1 — JSON string
-            if (! $clientEmail && ! empty($credJson)) {
-                // Try direct parse first
-                $creds = json_decode($credJson, true);
-                // If that fails, try after stripslashes (Render double-escaping)
-                if (! $creds) {
-                    $creds = json_decode(stripslashes($credJson), true);
+        // Option 1: Individual env vars (only accept if email is a real email and key is a valid PEM).
+        if ($envEmail !== '' || $envKey !== '') {
+            $emailValid = filter_var($envEmail, FILTER_VALIDATE_EMAIL) !== false;
+            if (! $emailValid) {
+                $notes[] = 'FIREBASE_CLIENT_EMAIL is not a valid email address';
+                Log::warning('[FCM] Ignoring FIREBASE_CLIENT_EMAIL because it is not a valid email address.');
+            } elseif (trim($envKey) === '') {
+                $notes[] = 'FIREBASE_PRIVATE_KEY is empty';
+                Log::warning('[FCM] Ignoring FIREBASE_CLIENT_EMAIL because FIREBASE_PRIVATE_KEY is empty.');
+            } else {
+                $normalizedKey = $this->normalizePrivateKey($envKey);
+                if ($this->isValidPrivateKey($normalizedKey)) {
+                    return [
+                        'client_email' => $envEmail,
+                        'private_key'  => $normalizedKey,
+                        'token_uri'    => self::DEFAULT_TOKEN_URI,
+                        'project_id'   => $configProjectId !== '' ? $configProjectId : self::DEFAULT_PROJECT_ID,
+                    ];
                 }
-                if ($creds) {
-                    $clientEmail = $creds['client_email'] ?? '';
-                    $privateKey  = $creds['private_key']  ?? '';
-                    $tokenUri    = $creds['token_uri']     ?? $tokenUri;
-                } else {
-                    Log::warning('[FCM] FIREBASE_CREDENTIALS_JSON is not valid JSON: ' . json_last_error_msg());
+                $notes[] = 'FIREBASE_PRIVATE_KEY is not a valid PEM private key';
+                Log::warning('[FCM] Ignoring FIREBASE_CLIENT_EMAIL/FIREBASE_PRIVATE_KEY because private key could not be parsed by OpenSSL.');
+            }
+        }
+
+        // Option 2: FIREBASE_CREDENTIALS_JSON string.
+        if ($credJson !== '') {
+            $creds = $this->decodeCredentialsJson($credJson);
+            if ($creds !== null) {
+                $email      = trim((string) ($creds['client_email'] ?? ''));
+                $privateKey = $this->normalizePrivateKey((string) ($creds['private_key'] ?? ''));
+                $tokenUri   = trim((string) ($creds['token_uri'] ?? self::DEFAULT_TOKEN_URI)) ?: self::DEFAULT_TOKEN_URI;
+                $projectId  = trim((string) ($creds['project_id'] ?? '')) ?: ($configProjectId !== '' ? $configProjectId : self::DEFAULT_PROJECT_ID);
+
+                if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false && $this->isValidPrivateKey($privateKey)) {
+                    return [
+                        'client_email' => $email,
+                        'private_key'  => $privateKey,
+                        'token_uri'    => $tokenUri,
+                        'project_id'   => $projectId,
+                    ];
+                }
+                $notes[] = 'FIREBASE_CREDENTIALS_JSON is missing a valid client_email or private_key';
+                Log::warning('[FCM] FIREBASE_CREDENTIALS_JSON decoded, but client_email or private_key is invalid.');
+            } else {
+                $notes[] = 'FIREBASE_CREDENTIALS_JSON is not valid JSON (' . json_last_error_msg() . ')';
+                Log::warning('[FCM] FIREBASE_CREDENTIALS_JSON is not valid JSON: ' . json_last_error_msg());
+            }
+        }
+
+        // Option 3: FIREBASE_CREDENTIALS file path (local dev).
+        if ($credPath !== '' && is_file($credPath)) {
+            $creds = json_decode((string) file_get_contents($credPath), true);
+            if (is_array($creds)) {
+                $email      = trim((string) ($creds['client_email'] ?? ''));
+                $privateKey = $this->normalizePrivateKey((string) ($creds['private_key'] ?? ''));
+                $tokenUri   = trim((string) ($creds['token_uri'] ?? self::DEFAULT_TOKEN_URI)) ?: self::DEFAULT_TOKEN_URI;
+                $projectId  = trim((string) ($creds['project_id'] ?? '')) ?: ($configProjectId !== '' ? $configProjectId : self::DEFAULT_PROJECT_ID);
+
+                if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false && $this->isValidPrivateKey($privateKey)) {
+                    return [
+                        'client_email' => $email,
+                        'private_key'  => $privateKey,
+                        'token_uri'    => $tokenUri,
+                        'project_id'   => $projectId,
+                    ];
                 }
             }
+            $notes[] = 'FIREBASE_CREDENTIALS file is invalid or missing client_email/private_key';
+        }
 
-            // Option 3 — file path
-            if (! $clientEmail && ! empty($credPath) && file_exists($credPath)) {
-                $creds = json_decode(file_get_contents($credPath), true);
-                if ($creds) {
-                    $clientEmail = $creds['client_email'] ?? '';
-                    $privateKey  = $creds['private_key']  ?? '';
-                    $tokenUri    = $creds['token_uri']     ?? $tokenUri;
+        $detail = ! empty($notes) ? ' (' . implode('; ', $notes) . ')' : '';
+        $this->lastError = 'No valid Firebase credentials configured on server' . $detail . '.';
+        $this->lastErrorCode = 'MISSING_CREDENTIALS';
+        Log::warning('[FCM] ' . $this->lastError);
+
+        return null;
+    }
+
+    /**
+     * Decode a service-account JSON string, handling Render double-escaping,
+     * surrounding quotes, and raw newlines inside JSON string literals.
+     */
+    public function decodeCredentialsJson(string $raw): ?array
+    {
+        $candidates = [$raw];
+
+        // Strip matching outer single or double quotes if pasted with quotes.
+        if (strlen($raw) >= 2) {
+            $first = $raw[0];
+            $last  = $raw[strlen($raw) - 1];
+            if (($first === '"' && $last === '"') || ($first === "'" && $last === "'")) {
+                $candidates[] = substr($raw, 1, -1);
+            }
+        }
+
+        foreach ($candidates as $candidate) {
+            $decoded = json_decode($candidate, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+
+            $stripped = stripslashes($candidate);
+            $decoded  = json_decode($stripped, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+
+            // Escape literal newlines inside JSON string values (common when pasting into env forms).
+            $escapedNewlines = preg_replace_callback(
+                '/"(?:\\\\.|[^"\\\\])*"/s',
+                static fn (array $m): string => str_replace(["\r\n", "\r", "\n"], '\\n', $m[0]),
+                $candidate
+            );
+            if (is_string($escapedNewlines)) {
+                $decoded = json_decode($escapedNewlines, true);
+                if (is_array($decoded)) {
+                    return $decoded;
                 }
             }
+        }
 
-            if (empty($clientEmail) || empty($privateKey)) {
-                Log::warning('[FCM] No Firebase credentials found. Set FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY, or FIREBASE_CREDENTIALS_JSON, or FIREBASE_CREDENTIALS (file path).');
-                return null;
+        return null;
+    }
+
+    /**
+     * Normalize a PEM private key from JSON or env vars into canonical OpenSSL PEM format.
+     */
+    public function normalizePrivateKey(string $key): string
+    {
+        $key = trim($key);
+        if (strlen($key) >= 2 && (($key[0] === '"' && $key[strlen($key) - 1] === '"') || ($key[0] === "'" && $key[strlen($key) - 1] === "'"))) {
+            $key = substr($key, 1, -1);
+        }
+
+        // Convert double-escaped \\n, single-escaped \n, and CRLF into real LF.
+        $key = str_replace(['\\r\\n', '\\n', '\\r', "\r\n", "\r"], "\n", $key);
+
+        if (preg_match('/-----BEGIN ([A-Z ]+)-----(.*?)-----END \1-----/s', $key, $matches)) {
+            $type = $matches[1];
+            $body = preg_replace('/\s+/', '', $matches[2]) ?? '';
+
+            return "-----BEGIN {$type}-----\n" . chunk_split($body, 64, "\n") . "-----END {$type}-----\n";
+        }
+
+        return $key;
+    }
+
+    private function isValidPrivateKey(string $privateKey): bool
+    {
+        if ($privateKey === '') {
+            return false;
+        }
+        $pkey = @openssl_pkey_get_private($privateKey);
+        if ($pkey === false) {
+            while (openssl_error_string() !== false) {
+                // drain OpenSSL error queue
             }
 
-            // Normalize the private key — JSON-encoded keys have literal \n strings
-            // instead of actual newline characters. Fix this before passing to openssl.
-            $privateKey = str_replace('\n', "\n", $privateKey);
-            // Also handle double-escaped \\n from some JSON encoders
-            $privateKey = str_replace('\\n', "\n", $privateKey);
-            // Ensure the PEM header/footer are on their own lines
-            if (strpos($privateKey, "-----BEGIN PRIVATE KEY-----\n") === false) {
-                $privateKey = str_replace('-----BEGIN PRIVATE KEY-----', "-----BEGIN PRIVATE KEY-----\n", $privateKey);
-                $privateKey = str_replace('-----END PRIVATE KEY-----', "\n-----END PRIVATE KEY-----", $privateKey);
-            }            $scope       = 'https://www.googleapis.com/auth/firebase.messaging';
+            return false;
+        }
 
-            if (empty($clientEmail) || empty($privateKey)) {
-                Log::warning('[FCM] Service account JSON is missing client_email or private_key.');
-                return null;
+        return true;
+    }
+
+    /**
+     * Obtain a valid OAuth2 access token, cached for 50 minutes (only on success).
+     */
+    private function getAccessToken(array $creds, bool $forceRefresh = false): ?string
+    {
+        $cacheKey = 'fcm_oauth_token_v6_' . substr(sha1($creds['client_email'] . '|' . $creds['project_id']), 0, 12);
+
+        if (! $forceRefresh) {
+            $cached = Cache::get($cacheKey);
+            if (is_string($cached) && $cached !== '') {
+                return $cached;
             }
+        } else {
+            Cache::forget($cacheKey);
+        }
 
-            // Build JWT: header.claims
-            $now    = time();
-            $header = $this->base64url(json_encode(['alg' => 'RS256', 'typ' => 'JWT']));
-            $claims = $this->base64url(json_encode([
-                'iss'   => $clientEmail,
-                'scope' => $scope,
-                'aud'   => $tokenUri,
-                'iat'   => $now,
-                'exp'   => $now + 3600,
-            ]));
+        $now    = time();
+        $header = $this->base64url(json_encode(['alg' => 'RS256', 'typ' => 'JWT']));
+        $claims = $this->base64url(json_encode([
+            'iss'   => $creds['client_email'],
+            'scope' => self::FCM_SCOPE,
+            'aud'   => $creds['token_uri'],
+            'iat'   => $now,
+            'exp'   => $now + 3600,
+        ]));
 
-            $signingInput = "{$header}.{$claims}";
-            $signature    = '';
+        $signingInput = "{$header}.{$claims}";
+        $signature    = '';
 
-            if (! openssl_sign($signingInput, $signature, $privateKey, OPENSSL_ALGO_SHA256)) {
-                Log::warning('[FCM] Failed to sign JWT: ' . openssl_error_string());
-                return null;
-            }
+        if (! @openssl_sign($signingInput, $signature, $creds['private_key'], OPENSSL_ALGO_SHA256)) {
+            $err = openssl_error_string() ?: 'unknown OpenSSL error';
+            $this->lastError = 'Failed to sign Firebase JWT: ' . $err;
+            $this->lastErrorCode = 'JWT_SIGN_FAILED';
+            Log::warning('[FCM] ' . $this->lastError);
 
-            $jwt = "{$signingInput}." . $this->base64url($signature);
+            return null;
+        }
 
-            // Exchange JWT for access token
-            $response = Http::asForm()->post($tokenUri, [
+        $jwt = "{$signingInput}." . $this->base64url($signature);
+
+        try {
+            $response = Http::timeout(15)->asForm()->post($creds['token_uri'], [
                 'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
                 'assertion'  => $jwt,
             ]);
+        } catch (\Throwable $e) {
+            $this->lastError = 'OAuth2 token request failed: ' . $e->getMessage();
+            $this->lastErrorCode = 'OAUTH_NETWORK_ERROR';
+            Log::warning('[FCM] ' . $this->lastError);
 
-            if (! $response->successful()) {
-                Log::warning('[FCM] Token exchange failed: ' . $response->body());
-                return null;
-            }
+            return null;
+        }
 
-            return $response->json('access_token');
-        });
+        if (! $response->successful()) {
+            $oauthError = $response->json('error');
+            $oauthDesc  = $response->json('error_description');
+            $summary    = $oauthError
+                ? ($oauthError . ($oauthDesc ? ": {$oauthDesc}" : ''))
+                : $response->body();
+
+            $this->lastError = "Google OAuth2 token exchange failed (HTTP {$response->status()}): {$summary}";
+            $this->lastErrorCode = 'OAUTH_EXCHANGE_FAILED';
+            Log::warning('[FCM] ' . $this->lastError);
+
+            return null;
+        }
+
+        $accessToken = (string) $response->json('access_token', '');
+        if ($accessToken === '') {
+            $this->lastError = 'Google OAuth2 response did not contain an access_token.';
+            $this->lastErrorCode = 'OAUTH_EMPTY_TOKEN';
+            Log::warning('[FCM] ' . $this->lastError);
+
+            return null;
+        }
+
+        Cache::put($cacheKey, $accessToken, 3000);
+
+        return $accessToken;
     }
 
     private function base64url(string $data): string
@@ -153,44 +313,78 @@ class FcmService
      */
     public function sendToDevice(string $token, string $title, string $body, array $data = []): bool
     {
-        if (empty($token)) {
+        $this->lastError     = null;
+        $this->lastErrorCode = null;
+
+        if ($token === '') {
+            $this->lastError     = 'Empty FCM registration token.';
+            $this->lastErrorCode = 'EMPTY_TOKEN';
+
             return false;
         }
 
-        $accessToken = $this->getAccessToken();
+        $creds = $this->resolveCredentials();
+        if ($creds === null) {
+            return false;
+        }
+
+        $accessToken = $this->getAccessToken($creds);
         if (! $accessToken) {
             return false;
         }
 
-        // FCM v1 requires all data values to be strings
+        $endpoint   = "https://fcm.googleapis.com/v1/projects/{$creds['project_id']}/messages:send";
         $stringData = array_map('strval', $data);
+        $payload    = [
+            'message' => [
+                'token'        => $token,
+                'notification' => [
+                    'title' => $title,
+                    'body'  => $body,
+                ],
+                'data'    => $stringData,
+                'android' => ['priority' => 'high'],
+                'apns'    => ['headers' => ['apns-priority' => '10']],
+                'webpush' => ['headers' => ['Urgency' => 'high']],
+            ],
+        ];
 
         try {
-            $response = Http::withHeaders([
+            $response = Http::timeout(15)->withHeaders([
                 'Authorization' => "Bearer {$accessToken}",
                 'Content-Type'  => 'application/json',
-            ])->post($this->fcmEndpoint, [
-                'message' => [
-                    'token'        => $token,
-                    'notification' => [
-                        'title' => $title,
-                        'body'  => $body,
-                    ],
-                    'data'    => $stringData,
-                    'android' => ['priority' => 'high'],
-                    'apns'    => ['headers' => ['apns-priority' => '10']],
-                    'webpush' => ['headers' => ['Urgency' => 'high']],
-                ],
-            ]);
+            ])->post($endpoint, $payload);
+
+            // Retry once with a fresh OAuth2 token if the cached token was rejected.
+            if ($response->status() === 401) {
+                $freshToken = $this->getAccessToken($creds, true);
+                if ($freshToken) {
+                    $response = Http::timeout(15)->withHeaders([
+                        'Authorization' => "Bearer {$freshToken}",
+                        'Content-Type'  => 'application/json',
+                    ])->post($endpoint, $payload);
+                }
+            }
 
             if ($response->successful()) {
                 return true;
             }
 
+            $errCode = (string) ($response->json('error.details.0.errorCode')
+                ?? $response->json('error.status')
+                ?? 'FCM_HTTP_' . $response->status());
+            $errMsg  = (string) ($response->json('error.message') ?? $response->body());
+
+            $this->lastErrorCode = $errCode;
+            $this->lastError     = "FCM API error (HTTP {$response->status()} {$errCode}): {$errMsg}";
             Log::warning('[FCM] Send failed (' . $response->status() . '): ' . $response->body());
+
             return false;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            $this->lastErrorCode = 'FCM_EXCEPTION';
+            $this->lastError     = 'FCM request exception: ' . $e->getMessage();
             Log::error('[FCM] Exception: ' . $e->getMessage());
+
             return false;
         }
     }
@@ -202,7 +396,9 @@ class FcmService
      */
     public function sendToMultiple(array $tokens, string $title, string $body, array $data = []): bool
     {
-        if (empty($tokens)) return false;
+        if (empty($tokens)) {
+            return false;
+        }
 
         $allOk = true;
         foreach ($tokens as $token) {
@@ -210,6 +406,7 @@ class FcmService
                 $allOk = false;
             }
         }
+
         return $allOk;
     }
 
@@ -239,7 +436,9 @@ class FcmService
     public function notifyReportStatus(\App\Models\Report $report): void
     {
         $token = $report->user?->fcm_token;
-        if (! $token) return;
+        if (! $token) {
+            return;
+        }
 
         $statusLabels = [
             'approved'      => 'Approved ✅',

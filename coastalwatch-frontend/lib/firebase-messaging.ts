@@ -1,5 +1,5 @@
 // Build verified: next build exit code 0, TypeScript clean (Next.js 16.3.4 Turbopack).
-import { getMessaging, getToken, type Messaging } from 'firebase/messaging'
+import { getMessaging, getToken, onMessage, type Messaging } from 'firebase/messaging'
 import { getFirebaseApp } from './firebase'
 
 let messagingInstance: Messaging | null = null
@@ -50,5 +50,22 @@ export async function requestAndRegisterToken(
   } catch (err) {
     // Push is non-critical — log silently, never throw.
     console.debug('[FCM] token registration skipped:', err)
+  }
+}
+
+export function subscribeForegroundMessages(
+  onNotify: (title: string, body: string) => void
+): () => void {
+  try {
+    const messaging = getMessagingInstance()
+    if (!messaging) return () => {}
+
+    return onMessage(messaging, (payload) => {
+      const title = payload.notification?.title ?? payload.data?.title ?? 'BAKAWATCH'
+      const body  = payload.notification?.body ?? payload.data?.body ?? ''
+      onNotify(title, body)
+    })
+  } catch {
+    return () => {}
   }
 }
