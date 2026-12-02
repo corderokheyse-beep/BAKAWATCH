@@ -33,7 +33,9 @@ class PushTestController extends Controller
         $errorCode = $fcm->getLastErrorCode();
         $errorMsg  = $fcm->getLastError() ?? 'FCM send failed. Check server logs for details.';
 
-        if (in_array($errorCode, ['UNREGISTERED', 'INVALID_ARGUMENT', 'NOT_FOUND'], true)) {
+        // Only clear the token when FCM says the token itself is gone/invalid.
+        // INVALID_ARGUMENT means a bad payload (not a bad token) — don't clear.
+        if (in_array($errorCode, ['UNREGISTERED', 'NOT_FOUND'], true)) {
             $request->user()->update(['fcm_token' => null]);
 
             return response()->json([

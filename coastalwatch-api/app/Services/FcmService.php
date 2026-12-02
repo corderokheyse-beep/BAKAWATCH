@@ -347,7 +347,6 @@ class FcmService
                     'priority' => 'high',
                     'notification' => [
                         'channel_id'    => 'bakawatch_alerts',
-                        'priority'      => 'high',
                         'default_sound' => true,
                         'visibility'    => 'PUBLIC',
                     ],
