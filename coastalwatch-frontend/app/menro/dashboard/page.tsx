@@ -254,9 +254,10 @@ export default function MenroDashboardPage() {
                 setTestingPush(true)
                 try {
                   await api.post('/push/test')
-                  toast.success('Test push sent successfully.')
-                } catch {
-                  toast.error('Failed to send test push. Check FIREBASE_CREDENTIALS config.')
+                  toast.success('Test push sent! Check your mobile device.')
+                } catch (err: any) {
+                  const msg = err?.response?.data?.message ?? 'Push failed — check server logs.'
+                  toast.error(msg)
                 } finally {
                   setTestingPush(false)
                 }

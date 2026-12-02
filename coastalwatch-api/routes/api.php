@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\PushTestController;
+use App\Http\Controllers\Api\PushDebugController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\ArticleController;
@@ -172,7 +173,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/fcm-token',      [AuthController::class, 'updateFcmToken']);
 
     // Push notification test
-    Route::post('/push/test', [PushTestController::class, 'send'])->middleware('role:menro,admin,staff');
+    Route::post('/push/test',  [PushTestController::class,  'send'])->middleware('role:menro,admin,staff');
+    Route::get('/push/debug',  [PushDebugController::class, 'check'])->middleware('role:menro,admin,staff');
 
     // Reports
     Route::post('/reports',             [ReportController::class, 'store']);
