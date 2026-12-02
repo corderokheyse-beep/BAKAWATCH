@@ -271,6 +271,8 @@ export interface MonitoringRecord {
   height_cm: number
   diameter_cm: number
   survival_status: SurvivalStatus
+  survived_count?: number | null
+  dead_count?: number | null
   growth_stage: GrowthStage
   disease_observation?: string
   latitude: number

@@ -425,6 +425,12 @@ export default function PlantationRecordDetailPage() {
                       {m.diameter_cm != null && (
                         <span>Diameter: <strong className="text-gray-700">{m.diameter_cm} cm</strong></span>
                       )}
+                      {m.survived_count != null && (
+                        <span>Survived: <strong className="text-green-700">{m.survived_count}</strong></span>
+                      )}
+                      {m.dead_count != null && (
+                        <span>Dead: <strong className="text-red-600">{m.dead_count}</strong></span>
+                      )}
                     </div>
 
                     {m.disease_observation && (

@@ -20,6 +20,8 @@ const schema = z.object({
   height_cm:            z.number().min(0, 'Must be >= 0'),
   diameter_cm:          z.number().min(0, 'Must be >= 0'),
   survival_status:      z.enum(['alive', 'dead']),
+  survived_count:       z.number({ invalid_type_error: 'Enter survived count' }).int().min(0, 'Must be 0 or more'),
+  dead_count:           z.number({ invalid_type_error: 'Enter dead count' }).int().min(0, 'Must be 0 or more'),
   growth_stage:         z.enum(['seedling', 'sapling', 'juvenile', 'mature']),
   disease_observation:  z.string().optional(),
   latitude:             z.number({ required_error: 'Location required' }),
@@ -47,12 +49,17 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
     defaultValues: {
       monitoring_date: new Date().toISOString().split('T')[0],
       survival_status: 'alive',
+      survived_count:  0,
+      dead_count:      0,
       growth_stage:    'seedling',
       ...(preselectedId ? { plantation_record_id: preselectedId } : {}),
     },
   })
 
   const selectedPlantationId = watch('plantation_record_id')
+  const survivedVal = Number(watch('survived_count')) || 0
+  const deadVal     = Number(watch('dead_count')) || 0
+  const totalChecked = survivedVal + deadVal
 
   // Auto-capture GPS on mount
   useEffect(() => {
@@ -200,6 +207,46 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
             <option value="mature">Mature</option>
           </select>
         </div>
+      </div>
+
+      {/* Mangrove survival counts (after plantation check-in) */}
+      <div className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="label">Mangroves Survived *</label>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              className="input bg-white"
+              placeholder="e.g. 45"
+              {...register('survived_count', { valueAsNumber: true })}
+            />
+            {errors.survived_count && <p className="err-msg">{errors.survived_count.message}</p>}
+          </div>
+          <div>
+            <label className="label">Mangroves Dead / Did Not Survive *</label>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              className="input bg-white"
+              placeholder="e.g. 5"
+              {...register('dead_count', { valueAsNumber: true })}
+            />
+            {errors.dead_count && <p className="err-msg">{errors.dead_count.message}</p>}
+          </div>
+        </div>
+        {totalChecked > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-emerald-100">
+            <span className="text-gray-600">
+              Total Checked: <strong className="text-gray-900">{totalChecked}</strong> ({survivedVal} survived · {deadVal} dead)
+            </span>
+            <span className="font-bold text-emerald-700 bg-white px-2.5 py-0.5 rounded-full border border-emerald-200">
+              {Math.round((survivedVal / totalChecked) * 100)}% Survival Rate
+            </span>
+          </div>
+        )}
       </div>
 
       <div>
