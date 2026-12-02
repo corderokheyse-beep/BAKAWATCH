@@ -20,7 +20,7 @@ class User extends Authenticatable
     }
 
     protected $fillable = [
-        'name', 'email', 'firebase_uid', 'password', 'role', 'phone', 'organization', 'is_active', 'fcm_token',
+        'name', 'email', 'firebase_uid', 'password', 'role', 'phone', 'organization', 'is_active', 'fcm_token', 'last_active_at',
     ];
 
     protected $attributes = [
@@ -34,6 +34,7 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password'          => 'hashed',
         'is_active'         => 'boolean',
+        'last_active_at'    => 'datetime',
     ];
 
     public function reports()

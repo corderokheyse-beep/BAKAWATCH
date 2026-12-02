@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
 import { fetchSites, fetchSpecies } from '@/lib/mangrove-api'
 import { getDisplayedMangroveSites } from '@/lib/mangrove-sites'
+import EventScheduleConditionHint from '@/components/events/EventScheduleConditionHint'
 import type { RestorationSite, MangroveSpecies, SeedlingAvailability } from '@/lib/types'
 import {
   TreePine, Building2, User, Mail, Phone, Calendar,
@@ -461,6 +462,7 @@ export default function EventRequestPage() {
                     suppressHydrationWarning />
                 </div>
                 {errors.preferred_date && <p className="text-xs text-red-500 mt-1">{errors.preferred_date}</p>}
+                <EventScheduleConditionHint dateStr={form.preferred_date} />
               </div>
               <div>
                 <label className="label">Expected Participants *</label>

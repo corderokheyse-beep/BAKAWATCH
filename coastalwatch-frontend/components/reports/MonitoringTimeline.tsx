@@ -9,13 +9,34 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { formatDate, getReportPhotoUrls, resolveImageUrl } from '@/lib/utils'
 import type { Report, ReportUpdate, ReportStatusHistoryEntry } from '@/lib/types'
 import { readJpegGps } from '@/lib/exif-gps'
+import PhotoCapture from '@/components/ui/PhotoCapture'
 import { Plus, Camera, Check, X, Clock, ImageOff, MapPin } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 const LocationPicker = dynamic(() => import('@/components/map/LocationPicker'), { ssr: false })
 const PERIODS = ['1st Month Check', '3rd Month Check', '6th Month Check', '1st Year Check']
-const THREATS = ['Lumala / Natuluyan nang nasira', 'May Aksyon na / Nae-remediate', 'Naresolba na / Ligtas na', 'Walang Pagbabago']
-const HEALTH = ['Malusog / Mabilis ang Paglaki', 'Bansot / Mabagal Lumaki', 'Inaatake ng Peste / Barnacles', 'Maraming Namatay']
+const THREATS = [
+  'Worsened / Destroyed (Lumala / Natuluyan nang nasira)',
+  'Action Taken / Remediated (May Aksyon na / Nae-remediate)',
+  'Resolved / Safe Now (Naresolba na / Ligtas na)',
+  'No Change (Walang Pagbabago)',
+]
+const AREA_TRENDS = [
+  'Expanded (Lumawak)',
+  'Reduced (Lumiit)',
+  'Same / Unchanged (Pareho pa rin)',
+]
+const NEXT_STEPS = [
+  'Needs Immediate Action / Escalation (Kailangan ng Agarang Aksyon / Escalation)',
+  'Continue Regular Monitoring (Ituloy ang Regular na Monitoring)',
+  'Ready to Close Case (Pwede nang Isara ang Kaso)',
+]
+const HEALTH = [
+  'Healthy / Fast Growing (Malusog / Mabilis ang Paglaki)',
+  'Stunted / Slow Growing (Bansot / Mabagal Lumaki)',
+  'Pest / Barnacle Infestation (Inaatake ng Peste / Barnacles)',
+  'High Mortality (Maraming Namatay)',
+]
 
 interface TimelineData { report: Report; before_photo: string | null; after_photo: string | null; updates: ReportUpdate[]; status_history: ReportStatusHistoryEntry[] }
 
@@ -70,8 +91,7 @@ export default function MonitoringTimeline({ reportId }: { reportId: number; rep
     )
   }
 
-  async function selectPhotos(list: FileList | null) {
-    const selected = Array.from(list ?? [])
+  async function selectPhotoFiles(selected: File[]) {
     if (selected.length < 1 || selected.length > 5 || selected.some(f => !f.type.startsWith('image/') || f.size > 10 * 1024 * 1024)) {
       toast.error('Choose 1–5 images, each 10 MB or smaller.'); return
     }
@@ -123,17 +143,20 @@ export default function MonitoringTimeline({ reportId }: { reportId: number; rep
       <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Baseline vs latest update</p>
       <div className="grid grid-cols-2 gap-3">
         <figure className="rounded-xl border border-gray-200 overflow-hidden bg-gray-50">
-          <div className={`grid aspect-video bg-gray-100 ${baselinePhotos.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <div className={`grid gap-0.5 bg-gray-100 ${baselinePhotos.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
             {baselinePhotos.length > 0
-              ? baselinePhotos.map((url, index) => (
-                <img
-                  key={url}
-                  src={url}
-                  alt={`${isGrowth ? 'Day 0 baseline' : 'Initial report'} photo ${index + 1}`}
-                  className="h-full min-h-0 w-full object-cover"
-                />
-              ))
-              : <div className="flex items-center justify-center"><ImageOff className="w-6 h-6 text-gray-300" /></div>}
+              ? baselinePhotos.map((url, index) => {
+                const spanOdd = baselinePhotos.length > 1 && baselinePhotos.length % 2 === 1 && index === 0 ? 'col-span-2' : ''
+                return (
+                  <img
+                    key={url}
+                    src={url}
+                    alt={`${isGrowth ? 'Day 0 baseline' : 'Initial report'} photo ${index + 1}`}
+                    className={`w-full object-cover ${baselinePhotos.length === 1 ? 'h-36' : 'h-24'} ${spanOdd}`}
+                  />
+                )
+              })
+              : <div className="h-36 flex items-center justify-center"><ImageOff className="w-6 h-6 text-gray-300" /></div>}
           </div>
           <figcaption className="px-3 py-2">
             <p className="text-[10px] font-bold uppercase tracking-wide">{isGrowth ? 'Day 0 baseline' : 'Initial report'}</p>
@@ -169,13 +192,23 @@ export default function MonitoringTimeline({ reportId }: { reportId: number; rep
         <label className="block text-sm font-medium">Maintenance &amp; Field Remarks<textarea className="input mt-1" rows={3} value={fields.notes ?? ''} onChange={e => setField('notes', e.target.value)} /></label>
       </> : <>
         <fieldset><legend className="text-sm font-medium">Current Threat Status / Condition</legend>{THREATS.map(value => <label key={value} className="flex items-center gap-2 py-1 text-sm"><input type="radio" name="threat-status" checked={fields.threat_status === value} onChange={() => setField('threat_status', value)} />{value}</label>)}</fieldset>
-        <label className="block text-sm font-medium">Estimated Affected Area Trend<select className="input mt-1" value={fields.area_trend ?? ''} onChange={e => setField('area_trend', e.target.value)}><option value="">Select trend</option><option>Lumawak (Expanded)</option><option>Umiit (Reduced)</option><option>Pareho pa rin (Same)</option></select></label>
-        <label className="block text-sm font-medium">Recommended Next Step for MENRO<select className="input mt-1" value={fields.next_step ?? ''} onChange={e => setField('next_step', e.target.value)}><option value="">Select next step</option><option>Kailangan ng Agarang Aksyon / Escalation</option><option>Ituloy ang Regular na Monitoring</option><option>Pwede nang Isara ang Kaso</option></select></label>
+        <label className="block text-sm font-medium">Estimated Affected Area Trend<select className="input mt-1" value={fields.area_trend ?? ''} onChange={e => setField('area_trend', e.target.value)}><option value="">Select trend</option>{AREA_TRENDS.map(t => <option key={t} value={t}>{t}</option>)}</select></label>
+        <label className="block text-sm font-medium">Recommended Next Step for MENRO<select className="input mt-1" value={fields.next_step ?? ''} onChange={e => setField('next_step', e.target.value)}><option value="">Select next step</option>{NEXT_STEPS.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
         <label className="block text-sm font-medium">Observed Changes / Field Notes<textarea className="input mt-1" rows={3} value={fields.notes ?? ''} onChange={e => setField('notes', e.target.value)} /></label>
       </>}
-      <label className="block text-sm font-medium">Updated geotagged photos (1–5)<input type="file" multiple accept="image/*" className="input mt-1" onChange={e => selectPhotos(e.target.files)} /></label>
+      <PhotoCapture
+        label="Updated geotagged photos (1–5)"
+        multiple
+        onPhoto={file => selectPhotoFiles([...photos, file].slice(0, 5))}
+        onPhotos={files => selectPhotoFiles([...photos, ...files].slice(0, 5))}
+      />
       {!hasExifGps && <div className="space-y-2"><p className="text-xs text-amber-800">⚠️ GPS location missing. Tap the map to pin the site or use current location (optional).</p><button type="button" className="btn-secondary min-h-10" onClick={useCurrentLocation} disabled={locating}>{locating ? 'Finding current location…' : 'Use current location'}</button><LocationPicker latitude={coordinates?.lat ?? null} longitude={coordinates?.lng ?? null} onChange={(lat, lng) => setCoordinates({ lat, lng })} /></div>}
-      {photos.length > 0 && <p className="text-xs text-gray-600">{photos.length} photo(s) selected.</p>}
+      {photos.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs text-gray-600">{photos.length} photo(s) selected.</p>
+          <button type="button" onClick={() => { setPhotos([]); setHasExifGps(false); setCoordinates(null) }} className="text-xs text-red-600 hover:underline">Clear</button>
+        </div>
+      )}
       <div className="flex gap-2"><button onClick={submitUpdate} disabled={saving} className="btn-primary min-h-11 flex-1 justify-center"><Check className="w-4 h-4" />{saving ? 'Saving…' : 'Save Update'}</button><button onClick={() => setShowForm(false)} disabled={saving} className="btn-secondary min-h-11"><X className="w-4 h-4" /></button></div>
     </section>}
 

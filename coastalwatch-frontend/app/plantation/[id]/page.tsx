@@ -5,18 +5,23 @@ export const dynamic = 'force-dynamic'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import nextDynamic from 'next/dynamic'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
 import { useAuth } from '@/lib/auth-context'
-import { fetchMyPlantationRecords } from '@/lib/mangrove-api'
+import { fetchMyPlantationRecords, fetchSites, fetchSpecies } from '@/lib/mangrove-api'
 import api from '@/lib/api'
-import type { PlantationRecord, MonitoringRecord } from '@/lib/types'
+import type { PlantationRecord, MonitoringRecord, RestorationSite, MangroveSpecies } from '@/lib/types'
 import { formatDate } from '@/lib/utils'
 import {
   TreePine, MapPin, CalendarDays, Leaf, Activity,
   ChevronLeft, AlertTriangle, CheckCircle2, ImageOff,
+  Pencil, Trash2, User as UserIcon, Compass, RefreshCw, X, Loader2,
 } from 'lucide-react'
+import toast from 'react-hot-toast'
+
+const MapView = nextDynamic(() => import('@/components/map/MapView'), { ssr: false })
 
 export default function PlantationRecordDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -27,6 +32,21 @@ export default function PlantationRecordDetailPage() {
   const [monitoring, setMonitoring] = useState<MonitoringRecord[]>([])
   const [loading, setLoading]       = useState(true)
   const [notFound, setNotFound]     = useState(false)
+  const [editOpen, setEditOpen]     = useState(false)
+  const [saving, setSaving]         = useState(false)
+  const [deleting, setDeleting]     = useState(false)
+  const [sites, setSites]           = useState<RestorationSite[]>([])
+  const [species, setSpecies]       = useState<MangroveSpecies[]>([])
+  const [editForm, setEditForm]     = useState({
+    restoration_site_id: '',
+    species_name: '',
+    date_planted: '',
+    seedling_source: '',
+    status: 'active',
+    latitude: '',
+    longitude: '',
+    is_replacement: false,
+  })
 
   useEffect(() => {
     if (authLoading) return
@@ -44,6 +64,19 @@ export default function PlantationRecordDetailPage() {
         const rec = list.find(r => r.id === recordId) ?? null
         if (!rec) { setNotFound(true); setLoading(false); return }
         setRecord(rec)
+        setEditForm({
+          restoration_site_id: String(rec.restoration_site_id ?? ''),
+          species_name: rec.species_name ?? '',
+          date_planted: rec.date_planted?.slice(0, 10) ?? '',
+          seedling_source: rec.seedling_source ?? 'Nursery',
+          status: rec.status ?? 'active',
+          latitude: String(rec.latitude ?? ''),
+          longitude: String(rec.longitude ?? ''),
+          is_replacement: Boolean(rec.is_replacement),
+        })
+        if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('edit') === '1') {
+          setEditOpen(true)
+        }
 
         // Step 2: fetch all monitoring records for the site, then filter to this plantation record
         api.get(`/sites/${rec.restoration_site_id}/monitoring-records`)
@@ -89,6 +122,61 @@ export default function PlantationRecordDetailPage() {
     (a, b) => new Date(b.monitoring_date).getTime() - new Date(a.monitoring_date).getTime()
   )
 
+  const canModify = Boolean(user && (user.id === record.submitted_by || ['menro', 'admin', 'staff'].includes(user.role)))
+
+  const openEditModal = () => {
+    if (!sites.length) fetchSites().then(setSites).catch(() => {})
+    if (!species.length) fetchSpecies().then(setSpecies).catch(() => {})
+    setEditForm({
+      restoration_site_id: String(record.restoration_site_id ?? ''),
+      species_name: record.species_name ?? '',
+      date_planted: record.date_planted?.slice(0, 10) ?? '',
+      seedling_source: record.seedling_source ?? 'Nursery',
+      status: record.status ?? 'active',
+      latitude: String(record.latitude ?? ''),
+      longitude: String(record.longitude ?? ''),
+      is_replacement: Boolean(record.is_replacement),
+    })
+    setEditOpen(true)
+  }
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      const { data } = await api.put<PlantationRecord>(`/plantation-records/${record.id}`, {
+        restoration_site_id: Number(editForm.restoration_site_id),
+        species_name: editForm.species_name,
+        date_planted: editForm.date_planted,
+        seedling_source: editForm.seedling_source,
+        status: editForm.status,
+        latitude: Number(editForm.latitude),
+        longitude: Number(editForm.longitude),
+        is_replacement: editForm.is_replacement,
+      })
+      setRecord(data)
+      setEditOpen(false)
+      toast.success('Plantation record updated')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Failed to update plantation record')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!confirm(`Delete plantation record for "${record.species_name}"?`)) return
+    setDeleting(true)
+    try {
+      await api.delete(`/plantation-records/${record.id}`)
+      toast.success('Plantation record deleted')
+      router.push('/plantation')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Failed to delete plantation record')
+      setDeleting(false)
+    }
+  }
+
   return (
     <SidebarLayout>
       <div className="page-container space-y-5">
@@ -113,7 +201,29 @@ export default function PlantationRecordDetailPage() {
               </p>
             )}
           </div>
-          <Badge label={record.status} type="status" />
+          <div className="flex items-center gap-2 shrink-0">
+            <Badge label={record.status} type="status" />
+            {canModify && (
+              <>
+                <button
+                  type="button"
+                  onClick={openEditModal}
+                  className="btn-secondary text-xs py-1.5 px-3"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="btn-danger text-xs py-1.5 px-3"
+                >
+                  {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  Delete
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         {/* Two-column layout: summary (left) + monitoring history (right) */}
@@ -160,9 +270,29 @@ export default function PlantationRecordDetailPage() {
                 <p className="text-sm font-semibold text-gray-800 font-mono">
                   {record.latitude?.toFixed(6)}, {record.longitude?.toFixed(6)}
                 </p>
+                <div className="flex flex-wrap gap-2 mt-1 text-[11px] text-gray-500">
+                  {record.gps_source && (
+                    <span className="inline-flex items-center gap-1">
+                      <Compass className="w-3 h-3" /> Source: <strong className="uppercase">{record.gps_source}</strong>
+                    </span>
+                  )}
+                  {record.gps_accuracy_m != null && (
+                    <span>Accuracy: ±{Math.round(record.gps_accuracy_m)} m</span>
+                  )}
+                  {record.location_verified != null && (
+                    <span className={record.location_verified ? 'text-green-700 font-medium' : 'text-amber-700'}>
+                      {record.location_verified ? '· Verified GPS' : '· Unverified GPS'}
+                    </span>
+                  )}
+                </div>
                 {record.geo_mismatch && (
-                  <p className="text-xs text-amber-600 flex items-center gap-1 mt-0.5">
+                  <p className="text-xs text-amber-600 flex items-center gap-1 mt-1">
                     <AlertTriangle className="w-3 h-3" /> Outside site boundary — flagged for review
+                  </p>
+                )}
+                {record.geo_override_reason && (
+                  <p className="text-xs text-gray-600 mt-1">
+                    <strong>Override reason:</strong> {record.geo_override_reason}
                   </p>
                 )}
               </div>
@@ -178,6 +308,26 @@ export default function PlantationRecordDetailPage() {
               </div>
             )}
 
+            {record.submitter?.name && (
+              <div className="px-5 py-3.5 flex items-center gap-3">
+                <UserIcon className="w-4 h-4 text-primary-400 shrink-0" />
+                <div>
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">Submitted By</p>
+                  <p className="text-sm font-semibold text-gray-800">{record.submitter.name}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="px-5 py-3.5 flex items-center gap-3">
+              <RefreshCw className="w-4 h-4 text-teal-500 shrink-0" />
+              <div>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">Planting Type</p>
+                <p className="text-sm font-semibold text-gray-800">
+                  {record.is_replacement ? 'Replacement Planting' : 'New Planting'}
+                </p>
+              </div>
+            </div>
+
             {record.mortality_date && (
               <div className="px-5 py-3.5 flex items-center gap-3">
                 <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
@@ -190,6 +340,25 @@ export default function PlantationRecordDetailPage() {
 
           </div>
         </div>
+
+        {/* Leaflet Map Pin */}
+        {record.latitude != null && record.longitude != null && (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="px-5 py-3 border-b border-gray-50 flex items-center justify-between">
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Plantation Location Pin</p>
+              <span className="text-[11px] font-mono text-gray-500">
+                {record.latitude.toFixed(5)}, {record.longitude.toFixed(5)}
+              </span>
+            </div>
+            <MapView
+              height="240px"
+              center={[record.latitude, record.longitude]}
+              zoom={15}
+              marker={{ lat: record.latitude, lng: record.longitude }}
+              markerColor="#16a34a"
+            />
+          </div>
+        )}
 
         </div>{/* === end left column === */}
 
@@ -291,6 +460,98 @@ export default function PlantationRecordDetailPage() {
 
         </div>{/* === end right column === */}
         </div>{/* === end grid === */}
+
+        {/* Edit Plantation Record Modal */}
+        {editOpen && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+            <form onSubmit={handleSaveEdit} className="bg-white rounded-2xl shadow-xl border border-gray-100 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                <h2 className="font-bold text-gray-900">Edit Plantation Record</h2>
+                <button type="button" onClick={() => setEditOpen(false)} className="p-1.5 rounded-lg hover:bg-gray-100">
+                  <X className="w-4 h-4 text-gray-500" />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div>
+                  <label className="label">Mangrove Species *</label>
+                  <select className="input" value={editForm.species_name}
+                    onChange={e => setEditForm(f => ({ ...f, species_name: e.target.value }))} required>
+                    <option value="">Select species</option>
+                    {species.map(sp => (
+                      <option key={sp.id} value={sp.scientific_name}>
+                        {sp.scientific_name}{sp.local_name ? ` — ${sp.local_name}` : ''}
+                      </option>
+                    ))}
+                    {editForm.species_name && !species.some(s => s.scientific_name === editForm.species_name) && (
+                      <option value={editForm.species_name}>{editForm.species_name}</option>
+                    )}
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Restoration Site *</label>
+                  <select className="input" value={editForm.restoration_site_id}
+                    onChange={e => setEditForm(f => ({ ...f, restoration_site_id: e.target.value }))} required>
+                    <option value="">Select site</option>
+                    {sites.map(s => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                    {record.site && !sites.some(s => String(s.id) === editForm.restoration_site_id) && (
+                      <option value={record.site.id}>{record.site.name}</option>
+                    )}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="label">Date Planted *</label>
+                    <input type="date" className="input" value={editForm.date_planted}
+                      onChange={e => setEditForm(f => ({ ...f, date_planted: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className="label">Seedling Source</label>
+                    <select className="input" value={editForm.seedling_source}
+                      onChange={e => setEditForm(f => ({ ...f, seedling_source: e.target.value }))}>
+                      <option value="Nursery">Nursery</option>
+                      <option value="PENRO">PENRO</option>
+                      <option value="Provincial">Provincial</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="label">Latitude *</label>
+                    <input type="number" step="any" className="input" value={editForm.latitude}
+                      onChange={e => setEditForm(f => ({ ...f, latitude: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className="label">Longitude *</label>
+                    <input type="number" step="any" className="input" value={editForm.longitude}
+                      onChange={e => setEditForm(f => ({ ...f, longitude: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className="label">Status</label>
+                    <select className="input" value={editForm.status}
+                      onChange={e => setEditForm(f => ({ ...f, status: e.target.value }))}>
+                      <option value="active">Active</option>
+                      <option value="flagged">Flagged</option>
+                      <option value="dead">Dead</option>
+                    </select>
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="checkbox" checked={editForm.is_replacement}
+                    onChange={e => setEditForm(f => ({ ...f, is_replacement: e.target.checked }))} />
+                  Mark as replacement planting
+                </label>
+              </div>
+              <div className="flex gap-3 p-6 pt-0">
+                <button type="button" onClick={() => setEditOpen(false)} className="btn-secondary flex-1">Cancel</button>
+                <button type="submit" disabled={saving} className="btn-primary flex-1">
+                  {saving ? 'Saving…' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
 
       </div>
     </SidebarLayout>

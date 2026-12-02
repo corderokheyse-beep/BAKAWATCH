@@ -77,8 +77,8 @@ class AdminController extends Controller
             'total_users'          => User::count(),
             'active_projects'      => RestorationProject::where('status', 'active')->count(),
             'total_projects'       => RestorationProject::count(),
-            // Trees actually recorded as planted in the field + project tallies.
-            'total_trees_planted'  => RestorationProject::sum('trees_planted'),
+            // Reconciled total trees planted across seedling inventory, field records, and projects.
+            'total_trees_planted'  => app(\App\Services\AnalyticsService::class)->totalPlantedTrees(),
             'plantation_records'   => \App\Models\PlantationRecord::count(),
             'total_volunteers'     => DB::table('project_volunteers')->distinct('user_id')->count(),
             // Real survival rate (null when no monitoring data yet).
@@ -360,16 +360,35 @@ class AdminController extends Controller
             ->when($status === 'active',   fn($q) => $q->where('is_active', true))
             ->when($status === 'inactive', fn($q) => $q->where('is_active', false))
             ->withCount('reports')
-            // "Last active" is derived from the most recent ActivityLog entry
-            // for the user (we have no dedicated last_login column). Users with
-            // no logged activity get null, which the UI renders as "Never".
+            // "Last active" combines explicit last_active_at, ActivityLog, Sanctum
+            // token last_used_at, and updated_at/created_at so active accounts
+            // accurately show hours/days ago instead of "Never".
             ->addSelect([
-                'last_active_at' => ActivityLog::selectRaw('MAX(created_at)')
+                'last_log_at' => ActivityLog::selectRaw('MAX(created_at)')
                     ->whereColumn('activity_logs.user_id', 'users.id'),
+                'last_token_at' => \Illuminate\Support\Facades\DB::table('personal_access_tokens')
+                    ->selectRaw('MAX(last_used_at)')
+                    ->where('tokenable_type', User::class)
+                    ->whereColumn('tokenable_id', 'users.id'),
             ])
             ->latest()
             ->paginate(20)
             ->withQueryString();
+
+        $users->getCollection()->transform(function (User $u) {
+            $candidates = array_filter([
+                $u->last_active_at?->toIso8601String(),
+                $u->last_log_at,
+                $u->last_token_at,
+                $u->updated_at?->toIso8601String(),
+                $u->created_at?->toIso8601String(),
+            ]);
+            if (! empty($candidates)) {
+                rsort($candidates);
+                $u->setAttribute('last_active_at', $candidates[0]);
+            }
+            return $u;
+        });
 
         // Summary counts for the header cards. These reflect all NON-deleted
         // users (ignoring the current search/filter) so the totals stay stable
@@ -391,7 +410,18 @@ class AdminController extends Controller
         $user = User::withTrashed()->findOrFail($id);
 
         $user->loadCount('reports');
-        $lastActive = ActivityLog::where('user_id', $user->id)->max('created_at');
+        $candidates = array_filter([
+            $user->last_active_at?->toIso8601String(),
+            ActivityLog::where('user_id', $user->id)->max('created_at'),
+            \Illuminate\Support\Facades\DB::table('personal_access_tokens')
+                ->where('tokenable_type', User::class)
+                ->where('tokenable_id', $user->id)
+                ->max('last_used_at'),
+            $user->updated_at?->toIso8601String(),
+            $user->created_at?->toIso8601String(),
+        ]);
+        rsort($candidates);
+        $lastActive = $candidates[0] ?? null;
 
         return response()->json([
             'user' => array_merge($user->toArray(), ['last_active_at' => $lastActive]),

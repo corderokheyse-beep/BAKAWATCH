@@ -28,13 +28,13 @@ export default function StatCard({
       'cursor-default select-none',
       accentClass,
     )}>
-      {/* Icon — floats gently on hover */}
+      {/* 3D textured icon — floats gently on hover */}
       <div className={cn(
-        'p-2 sm:p-2.5 rounded-xl shrink-0 transition-transform duration-300',
-        'group-hover:scale-110',
+        'icon-3d p-2.5 sm:p-3 rounded-xl shrink-0 transition-transform duration-300',
+        'group-hover:scale-110 group-hover:-rotate-3',
         bgColor,
       )}>
-        <Icon className={cn('w-4 h-4 sm:w-5 sm:h-5 transition-transform duration-300', color)} />
+        <Icon className={cn('relative z-10 w-4 h-4 sm:w-5 sm:h-5 drop-shadow-sm transition-transform duration-300', color)} />
       </div>
 
       <div className="min-w-0 flex-1">

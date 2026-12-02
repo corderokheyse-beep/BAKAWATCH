@@ -17,12 +17,25 @@ class SettingController extends Controller
      */
     private function schema(): array
     {
+        $appName = config('app.name', 'BAKAWATCH');
+        if ($appName === 'Laravel' || empty($appName)) {
+            $appName = 'BAKAWATCH';
+        }
+        $fromEmail = config('mail.from.address', 'menro.gloria@bakawatch.ph');
+        if (in_array($fromEmail, ['hello@example.com', 'no-reply@bakawatch.local', ''], true)) {
+            $fromEmail = 'menro.gloria@bakawatch.ph';
+        }
+        $tz = config('app.timezone', 'Asia/Manila');
+        if ($tz === 'UTC' || empty($tz)) {
+            $tz = 'Asia/Manila';
+        }
+
         return [
             // General
-            'app_name'         => ['type' => 'string',  'group' => 'general', 'default' => config('app.name', 'BAKAWATCH')],
+            'app_name'         => ['type' => 'string',  'group' => 'general', 'default' => $appName],
             'organization_name'=> ['type' => 'string',  'group' => 'general', 'default' => 'MENRO Gloria, Oriental Mindoro'],
-            'support_email'    => ['type' => 'string',  'group' => 'general', 'default' => config('mail.from.address', 'no-reply@bakawatch.local')],
-            'timezone'         => ['type' => 'string',  'group' => 'general', 'default' => config('app.timezone', 'UTC')],
+            'support_email'    => ['type' => 'string',  'group' => 'general', 'default' => $fromEmail],
+            'timezone'         => ['type' => 'string',  'group' => 'general', 'default' => $tz],
 
             // Security
             'session_lifetime_minutes' => ['type' => 'integer', 'group' => 'security', 'default' => (int) config('session.lifetime', 120)],
@@ -76,6 +89,7 @@ class SettingController extends Controller
         }
         // Tighter bounds for specific fields.
         $rules['support_email']             = 'sometimes|email|max:255';
+        $rules['timezone']                  = 'sometimes|timezone';
         $rules['session_lifetime_minutes']  = 'sometimes|integer|min:5|max:43200';
         $rules['max_login_attempts']        = 'sometimes|integer|min:1|max:100';
         $rules['lockout_minutes']           = 'sometimes|integer|min:1|max:1440';

@@ -99,9 +99,23 @@ class PlantationEventRequestController extends Controller
         ], 201);
     }
 
+    /** Automatically cancel any pending event requests whose preferred date has already passed. */
+    public static function cancelExpiredPending(): int
+    {
+        return PlantationEventRequest::where('status', 'pending')
+            ->whereDate('preferred_date', '<', now()->toDateString())
+            ->update([
+                'status'      => 'cancelled',
+                'admin_notes' => 'Automatically cancelled (past due date).',
+                'reviewed_at' => now(),
+            ]);
+    }
+
     /** menro / staff / admin — list all requests. */
     public function index(Request $request): JsonResponse
     {
+        self::cancelExpiredPending();
+
         $requests = PlantationEventRequest::with(['reviewer:id,name', 'plantingEvent.seedlingAllocations'])
             ->when($request->status, fn($q) => $q->where('status', $request->status))
             ->when($request->search, fn($q) => $q->where(function ($q) use ($request) {
@@ -560,6 +574,8 @@ class PlantationEventRequestController extends Controller
     /** Public — pending count for badge. */
     public function pendingCount(): JsonResponse
     {
+        self::cancelExpiredPending();
+
         return response()->json(['count' => PlantationEventRequest::pending()->count()]);
     }
 

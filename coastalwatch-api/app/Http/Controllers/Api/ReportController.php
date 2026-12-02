@@ -405,13 +405,62 @@ class ReportController extends Controller
             'type' => 'required|in:threat,growth_monitoring',
             'fields' => 'required|array',
             'fields.*' => 'nullable|string|max:5000',
-            'fields.threat_status' => 'required_if:type,threat|in:Lumala / Natuluyan nang nasira,May Aksyon na / Nae-remediate,Naresolba na / Ligtas na,Walang Pagbabago',
-            'fields.area_trend' => 'required_if:type,threat|in:Lumawak (Expanded),Umiit (Reduced),Pareho pa rin (Same)',
-            'fields.next_step' => 'required_if:type,threat|in:Kailangan ng Agarang Aksyon / Escalation,Ituloy ang Regular na Monitoring,Pwede nang Isara ang Kaso',
+            'fields.threat_status' => [
+                'required_if:type,threat',
+                \Illuminate\Validation\Rule::in([
+                    'Worsened / Destroyed (Lumala / Natuluyan nang nasira)',
+                    'Action Taken / Remediated (May Aksyon na / Nae-remediate)',
+                    'Resolved / Safe Now (Naresolba na / Ligtas na)',
+                    'No Change (Walang Pagbabago)',
+                    // Legacy values
+                    'Lumala / Natuluyan nang nasira',
+                    'May Aksyon na / Nae-remediate',
+                    'Naresolba na / Ligtas na',
+                    'Walang Pagbabago',
+                ]),
+            ],
+            'fields.area_trend' => [
+                'required_if:type,threat',
+                \Illuminate\Validation\Rule::in([
+                    'Expanded (Lumawak)',
+                    'Reduced (Lumiit)',
+                    'Same / Unchanged (Pareho pa rin)',
+                    // Legacy values
+                    'Lumawak (Expanded)',
+                    'Umiit (Reduced)',
+                    'Lumiit (Reduced)',
+                    'Pareho pa rin (Same)',
+                ]),
+            ],
+            'fields.next_step' => [
+                'required_if:type,threat',
+                \Illuminate\Validation\Rule::in([
+                    'Needs Immediate Action / Escalation (Kailangan ng Agarang Aksyon / Escalation)',
+                    'Continue Regular Monitoring (Ituloy ang Regular na Monitoring)',
+                    'Ready to Close Case (Pwede nang Isara ang Kaso)',
+                    // Legacy values
+                    'Kailangan ng Agarang Aksyon / Escalation',
+                    'Ituloy ang Regular na Monitoring',
+                    'Pwede nang Isara ang Kaso',
+                ]),
+            ],
             'fields.period' => 'required_if:type,growth_monitoring|in:1st Month Check,3rd Month Check,6th Month Check,1st Year Check',
             'fields.survival_rate' => 'required_if:type,growth_monitoring|numeric|min:0|max:100',
             'fields.average_height' => 'nullable|numeric|min:0|max:1000',
-            'fields.health' => 'required_if:type,growth_monitoring|in:Malusog / Mabilis ang Paglaki,Bansot / Mabagal Lumaki,Inaatake ng Peste / Barnacles,Maraming Namatay',
+            'fields.health' => [
+                'required_if:type,growth_monitoring',
+                \Illuminate\Validation\Rule::in([
+                    'Healthy / Fast Growing (Malusog / Mabilis ang Paglaki)',
+                    'Stunted / Slow Growing (Bansot / Mabagal Lumaki)',
+                    'Pest / Barnacle Infestation (Inaatake ng Peste / Barnacles)',
+                    'High Mortality (Maraming Namatay)',
+                    // Legacy values
+                    'Malusog / Mabilis ang Paglaki',
+                    'Bansot / Mabagal Lumaki',
+                    'Inaatake ng Peste / Barnacles',
+                    'Maraming Namatay',
+                ]),
+            ],
             'observation'  => 'nullable|string|max:5000',
             'action_taken' => 'nullable|string|max:5000',
             'status'       => 'prohibited',

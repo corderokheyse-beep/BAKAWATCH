@@ -177,7 +177,7 @@ class PlantationRecordController extends Controller
     /** field_worker / volunteer — own records + records from active sites */
     public function mine(Request $request): JsonResponse
     {
-        $records = PlantationRecord::with('site:id,name')
+        $records = PlantationRecord::with(['site:id,name', 'submitter:id,name'])
             ->where(function($q) use ($request) {
                 $q->where('submitted_by', $request->user()->id)
                   ->orWhereIn('restoration_site_id', function($sub) {
@@ -190,6 +190,82 @@ class PlantationRecordController extends Controller
             ->get();
 
         return response()->json($records);
+    }
+
+    /** field_worker (owner) / menro / admin / staff — update a plantation record */
+    public function update(Request $request, PlantationRecord $plantationRecord): JsonResponse
+    {
+        $user = $request->user();
+        $isManager = in_array($user->role, ['menro', 'admin', 'staff'], true);
+        if (! $isManager && (int) $plantationRecord->submitted_by !== (int) $user->id) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+
+        $validated = $request->validate([
+            'restoration_site_id' => 'sometimes|exists:restoration_sites,id',
+            'species_name'        => 'sometimes|string|max:255',
+            'date_planted'        => 'sometimes|date|before_or_equal:' . now()->addDays(7)->toDateString(),
+            'seedling_source'     => 'sometimes|nullable|string|max:255',
+            'latitude'            => 'sometimes|numeric|between:-90,90',
+            'longitude'           => 'sometimes|numeric|between:-180,180',
+            'status'              => 'sometimes|in:active,flagged,dead',
+            'is_replacement'      => 'sometimes|boolean',
+            'geo_override_reason' => 'sometimes|nullable|string|max:1000',
+        ]);
+
+        $old = $plantationRecord->toArray();
+        $siteId = $validated['restoration_site_id'] ?? $plantationRecord->restoration_site_id;
+        $site = RestorationSite::findOrFail($siteId);
+        $lat = (float) ($validated['latitude'] ?? $plantationRecord->latitude);
+        $lng = (float) ($validated['longitude'] ?? $plantationRecord->longitude);
+
+        $withinSite = $this->geoService->isWithinSite($lat, $lng, $site);
+        $validated['geo_mismatch'] = ! $withinSite;
+        if (isset($validated['geo_override_reason'])) {
+            $reason = trim((string) $validated['geo_override_reason']) ?: null;
+            $validated['geo_override_reason'] = $reason;
+            $validated['geo_override'] = ! $withinSite && $reason !== null;
+        }
+
+        $plantationRecord->update($validated);
+
+        if (DB::getDriverName() !== 'sqlite' && (isset($validated['latitude']) || isset($validated['longitude']))) {
+            try {
+                DB::statement(
+                    "UPDATE plantation_records SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326) WHERE id = ?",
+                    [$lng, $lat, $plantationRecord->id]
+                );
+            } catch (\Exception $e) {}
+        }
+
+        $fresh = $plantationRecord->fresh(['site:id,name', 'submitter:id,name']);
+        ActivityLog::record('plantation_record.updated', $fresh, $old, $fresh->toArray());
+
+        return response()->json($fresh);
+    }
+
+    /** field_worker (owner) / menro / admin / staff — delete a plantation record */
+    public function destroy(Request $request, PlantationRecord $plantationRecord): JsonResponse
+    {
+        $user = $request->user();
+        $isManager = in_array($user->role, ['menro', 'admin', 'staff'], true);
+        if (! $isManager && (int) $plantationRecord->submitted_by !== (int) $user->id) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+
+        $old = $plantationRecord->toArray();
+        if ($plantationRecord->image_public_id) {
+            try {
+                $this->cloudinary->delete($plantationRecord->image_public_id);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Plantation image delete skipped: ' . $e->getMessage());
+            }
+        }
+
+        $plantationRecord->delete();
+        ActivityLog::record('plantation_record.deleted', $plantationRecord, $old, []);
+
+        return response()->json(['message' => 'Plantation record deleted.']);
     }
 
     /** menro / admin — all records for a site */

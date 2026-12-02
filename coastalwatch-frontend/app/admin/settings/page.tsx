@@ -19,20 +19,33 @@ interface FieldDef {
   key: string
   label: string
   help?: string
-  kind: 'text' | 'email' | 'number' | 'toggle'
+  kind: 'text' | 'email' | 'number' | 'toggle' | 'select'
+  options?: { value: string; label: string }[]
   min?: number
   max?: number
   suffix?: string
 }
 
+const TIMEZONE_OPTIONS = [
+  { value: 'Asia/Manila',       label: 'Asia/Manila (PHT, UTC+08:00)' },
+  { value: 'UTC',               label: 'UTC (Coordinated Universal Time)' },
+  { value: 'Asia/Singapore',    label: 'Asia/Singapore (SGT, UTC+08:00)' },
+  { value: 'Asia/Hong_Kong',    label: 'Asia/Hong_Kong (HKT, UTC+08:00)' },
+  { value: 'Asia/Tokyo',        label: 'Asia/Tokyo (JST, UTC+09:00)' },
+  { value: 'Australia/Sydney',  label: 'Australia/Sydney (AEST/AEDT)' },
+  { value: 'Europe/London',     label: 'Europe/London (GMT/BST)' },
+  { value: 'America/New_York',  label: 'America/New_York (EST/EDT)' },
+  { value: 'America/Los_Angeles', label: 'America/Los_Angeles (PST/PDT)' },
+]
+
 const GROUPS: { id: string; title: string; subtitle: string; icon: typeof Cog; fields: FieldDef[] }[] = [
   {
     id: 'general', title: 'General', subtitle: 'Platform identity and locale', icon: Cog,
     fields: [
-      { key: 'app_name',          label: 'Application name',  kind: 'text',  help: 'Shown across the platform and in emails.' },
-      { key: 'organization_name', label: 'Organization',      kind: 'text',  help: 'The managing office or workspace name.' },
-      { key: 'support_email',     label: 'Support email',     kind: 'email', help: 'Address shown to users for help requests.' },
-      { key: 'timezone',          label: 'Timezone',          kind: 'text',  help: 'IANA timezone, e.g. Asia/Manila.' },
+      { key: 'app_name',          label: 'Application name',  kind: 'text',   help: 'Shown across the platform and in emails.' },
+      { key: 'organization_name', label: 'Organization',      kind: 'text',   help: 'The managing office or workspace name.' },
+      { key: 'support_email',     label: 'Support email',     kind: 'email',  help: 'Address shown to users for help requests and on the landing page.' },
+      { key: 'timezone',          label: 'Timezone',          kind: 'select', options: TIMEZONE_OPTIONS, help: 'IANA timezone used for schedules and reports.' },
     ],
   },
   {
@@ -174,6 +187,19 @@ export default function AdminSettingsPage() {
                           />
                           {f.suffix && <span className="text-xs text-gray-400 whitespace-nowrap">{f.suffix}</span>}
                         </div>
+                      ) : f.kind === 'select' ? (
+                        <select
+                          className="input w-full"
+                          value={String(settings[f.key] ?? '')}
+                          onChange={e => setValue(f.key, e.target.value)}
+                        >
+                          {!!settings[f.key] && !(f.options ?? []).some(o => o.value === String(settings[f.key])) && (
+                            <option value={String(settings[f.key])}>{String(settings[f.key])}</option>
+                          )}
+                          {(f.options ?? []).map(opt => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          ))}
+                        </select>
                       ) : (
                         <input
                           type={f.kind === 'email' ? 'email' : 'text'}

@@ -106,17 +106,26 @@ export default function NewMonitoringPage() {
 
           <aside className="card bg-primary-50/40 border-primary-100 lg:sticky lg:top-6 space-y-4">
             <div>
-              <p className="section-title mb-1">Monitoring tips</p>
+              <p className="section-title mb-1">Growth Monitoring Instructions</p>
               <p className="text-xs text-gray-500 leading-relaxed">
-                Count seedlings carefully — survival rates feed directly into site progress reports.
+                Follow these steps carefully — survival rates and height measurements feed directly into site analytics and MENRO progress reports.
               </p>
             </div>
             <ul className="space-y-2.5 text-sm text-gray-600">
-              <li className="flex gap-2"><span className="text-primary-600 font-bold">1.</span> Select the plantation cohort you are checking.</li>
-              <li className="flex gap-2"><span className="text-primary-600 font-bold">2.</span> Record how many seedlings survived vs. the original count.</li>
-              <li className="flex gap-2"><span className="text-primary-600 font-bold">3.</span> Note any threats or damage you observed.</li>
-              <li className="flex gap-2"><span className="text-primary-600 font-bold">4.</span> Add a photo of the current condition if possible.</li>
+              <li className="flex gap-2"><span className="text-primary-600 font-bold">1.</span> <span><strong>Select Plantation Cohort:</strong> Choose the recorded planting batch you are inspecting.</span></li>
+              <li className="flex gap-2"><span className="text-primary-600 font-bold">2.</span> <span><strong>Measure Height &amp; Survival:</strong> Measure seedling height from the mud/substrate collar to the highest shoot tip (in cm) and mark whether the cohort is Alive, Stressed, or Dead.</span></li>
+              <li className="flex gap-2"><span className="text-primary-600 font-bold">3.</span> <span><strong>Record Field Observations:</strong> Note barnacle/pest presence, tidal washout, or canopy shading in remarks.</span></li>
+              <li className="flex gap-2"><span className="text-primary-600 font-bold">4.</span> <span><strong>Attach Photo Proof:</strong> Capture or upload a clear geotagged photo showing current seedling condition.</span></li>
             </ul>
+            <div className="pt-2 border-t border-primary-100">
+              <button
+                type="button"
+                onClick={() => router.push('/plantation')}
+                className="btn-secondary w-full justify-center text-xs"
+              >
+                View Plantation Records
+              </button>
+            </div>
           </aside>
         </div>
       </div>

@@ -282,6 +282,8 @@ class AnalyticsService
         return [
             'total_sites' => RestorationSite::count(),
             'plantation_records' => $survival['total'],
+            'total_trees_planted' => $this->totalPlantedTrees(),
+            'inventory_planted' => $this->inventoryPlantedTrees(),
             'planted_hectares' => round((float) RestorationSite::sum('planted_hectares'), 2),
             'monitored_records' => $survival['monitored_count'],
             'survival_rate' => $survival['survival_rate'],
@@ -295,6 +297,50 @@ class AnalyticsService
             'trees_by_site' => $treesBySite,
             'species_distribution' => $speciesDistribution,
         ];
+    }
+
+    /**
+     * Authoritative total of seedlings planted/released from the seedling
+     * inventory ledger (falls back to quantity_planted when no movements exist).
+     */
+    public function inventoryPlantedTrees(?int $siteId = null): int
+    {
+        $movements = DB::table('inventory_movements')
+            ->selectRaw(
+                "seedling_inventory_id,
+                 SUM(CASE WHEN type = 'planted_out' THEN -quantity ELSE 0 END) AS ledger_planted"
+            )
+            ->groupBy('seedling_inventory_id');
+
+        $row = DB::table('seedling_inventories as si')
+            ->leftJoinSub($movements, 'movement_totals', function ($join) {
+                $join->on('si.id', '=', 'movement_totals.seedling_inventory_id');
+            })
+            ->when($siteId !== null, fn ($q) => $q->where('si.restoration_site_id', $siteId))
+            ->selectRaw(
+                "COALESCE(SUM(CASE WHEN movement_totals.seedling_inventory_id IS NOT NULL
+                          THEN movement_totals.ledger_planted ELSE si.quantity_planted END), 0) AS total_planted"
+            )
+            ->first();
+
+        return max(0, (int) ($row->total_planted ?? 0));
+    }
+
+    /**
+     * Reconciled system-wide (or site-wide) Total Trees Planted used across
+     * dashboards, public stats, and analytics so figures never diverge.
+     */
+    public function totalPlantedTrees(?int $siteId = null): int
+    {
+        $inventoryPlanted = $this->inventoryPlantedTrees($siteId);
+        $plantationRecords = (int) DB::table('plantation_records')
+            ->when($siteId !== null, fn ($q) => $q->where('restoration_site_id', $siteId))
+            ->count();
+        $projectTrees = (int) DB::table('restoration_projects')
+            ->when($siteId !== null, fn ($q) => $q->where('restoration_site_id', $siteId))
+            ->sum('trees_planted');
+
+        return max($inventoryPlanted, $plantationRecords) + $projectTrees;
     }
 
     /**

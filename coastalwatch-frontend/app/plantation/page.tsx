@@ -9,14 +9,16 @@ import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
 import { useAuth } from '@/lib/auth-context'
+import api from '@/lib/api'
 import { fetchMyPlantationRecords } from '@/lib/mangrove-api'
 import type { PlantationRecord } from '@/lib/types'
 import { formatDate } from '@/lib/utils'
 import {
   TreePine, Plus, Search, X, ChevronRight,
-  MapPin, CalendarDays,
+  MapPin, CalendarDays, Pencil, Trash2, Leaf, User as UserIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import toast from 'react-hot-toast'
 
 const STATUS_COLORS: Record<string, string> = {
   active:  'bg-green-50 text-green-700 border-green-200',
@@ -68,6 +70,22 @@ export default function MyPlantationsPage() {
     active:  records.filter(r => r.status === 'active').length,
     flagged: records.filter(r => r.status === 'flagged').length,
     dead:    records.filter(r => r.status === 'dead').length,
+  }
+
+  const canModifyRecord = (r: PlantationRecord) =>
+    Boolean(user && (user.id === r.submitted_by || ['menro', 'admin', 'staff'].includes(user.role)))
+
+  const handleDeleteRecord = async (e: React.MouseEvent, r: PlantationRecord) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!confirm(`Delete plantation record for "${r.species_name}"?`)) return
+    try {
+      await api.delete(`/plantation-records/${r.id}`)
+      setRecords(prev => prev.filter(item => item.id !== r.id))
+      toast.success('Plantation record deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Could not delete plantation record')
+    }
   }
 
   if (authLoading || loading) return (
@@ -217,9 +235,16 @@ export default function MyPlantationsPage() {
 
                 {/* Info */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-gray-900 italic truncate group-hover:text-primary-700 transition-colors">
-                    {r.species_name}
-                  </p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-sm font-semibold text-gray-900 italic truncate group-hover:text-primary-700 transition-colors">
+                      {r.species_name}
+                    </p>
+                    {r.is_replacement && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                        Replacement
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                     {r.site?.name && (
                       <span className="text-xs text-gray-400 flex items-center gap-1 min-w-0">
@@ -230,11 +255,48 @@ export default function MyPlantationsPage() {
                       <CalendarDays className="w-3 h-3" /> {formatDate(r.date_planted)}
                     </span>
                   </div>
+                  <div className="flex items-center gap-3 mt-1 text-[11px] text-gray-500 flex-wrap">
+                    {r.seedling_source && (
+                      <span className="inline-flex items-center gap-1">
+                        <Leaf className="w-3 h-3 text-green-600" /> {r.seedling_source}
+                      </span>
+                    )}
+                    {r.submitter?.name && (
+                      <span className="inline-flex items-center gap-1">
+                        <UserIcon className="w-3 h-3 text-gray-400" /> {r.submitter.name}
+                      </span>
+                    )}
+                    {r.latitude != null && r.longitude != null && (
+                      <span className="font-mono text-[10px] text-gray-400">
+                        {r.latitude.toFixed(4)}, {r.longitude.toFixed(4)}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                {/* Status + arrow */}
-                <div className="flex items-center gap-2 shrink-0">
+                {/* Status + CRUD actions + arrow */}
+                <div className="flex items-center gap-1.5 shrink-0">
                   <Badge label={r.status} type="status" />
+                  {canModifyRecord(r) && (
+                    <>
+                      <button
+                        type="button"
+                        title="Edit record"
+                        onClick={e => { e.preventDefault(); e.stopPropagation(); router.push(`/plantation/${r.id}?edit=1`) }}
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete record"
+                        onClick={e => handleDeleteRecord(e, r)}
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
                   <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all" />
                 </div>
               </Link>

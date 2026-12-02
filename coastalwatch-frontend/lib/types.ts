@@ -248,6 +248,12 @@ export interface PlantationRecord {
   longitude: number
   status: PlantationStatus
   geo_mismatch: boolean
+  geo_override?: boolean
+  geo_override_reason?: string | null
+  gps_source?: 'gps' | 'manual'
+  gps_accuracy_m?: number | null
+  is_replacement?: boolean
+  location_verified?: boolean
   mortality_date?: string
   created_at: string
   site?: Pick<RestorationSite, 'id' | 'name'>
@@ -537,6 +543,12 @@ export interface MonitoringReference {
   lifecycle_statuses: LifecycleStatus[]
 }
 
+export interface PublicBantayContact {
+  name: string
+  barangay?: string | null
+  phone?: string | null
+}
+
 export interface PublicStats {
   restoration_sites: number
   species_monitored: number
@@ -544,6 +556,8 @@ export interface PublicStats {
   protected_area_ha: number
   survival_rate: number | null
   active_projects: number
+  support_email?: string
+  bantay_bakawans?: PublicBantayContact[]
 }
 
 // ─── Predictive Analytics ─────────────────────────────────────────────────────

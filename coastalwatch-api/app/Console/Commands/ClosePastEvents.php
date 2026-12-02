@@ -16,7 +16,9 @@ class ClosePastEvents extends Command
             ->where('scheduled_at', '<', now())
             ->update(['status' => 'completed']);
 
-        $this->info("Auto-closed {$count} past planting event(s).");
+        $cancelledRequests = \App\Http\Controllers\Api\PlantationEventRequestController::cancelExpiredPending();
+
+        $this->info("Auto-closed {$count} past planting event(s) and cancelled {$cancelledRequests} past-due event request(s).");
         return self::SUCCESS;
     }
 }

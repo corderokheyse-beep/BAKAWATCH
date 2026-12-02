@@ -71,10 +71,16 @@ export default function MyMonitoringPage() {
               {records.length} check{records.length !== 1 ? 's' : ''} submitted
             </p>
           </div>
-          <Link href="/monitoring/new" className="btn-primary text-sm group shrink-0">
-            <Plus className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
-            New Check
-          </Link>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <Link href="/plantation" className="btn-secondary text-sm">
+              <TreePine className="w-4 h-4" />
+              Plantation Records
+            </Link>
+            <Link href="/monitoring/new" className="btn-primary text-sm group">
+              <Plus className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
+              New Check
+            </Link>
+          </div>
         </div>
 
         {/* Compact summary row — most important number first */}

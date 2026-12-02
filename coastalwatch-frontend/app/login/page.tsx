@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useState } from 'react'
 import Link from 'next/link'
@@ -339,12 +339,12 @@ export default function LoginPage() {
         </div>
 
         {/* ── Center-left hero text ── */}
-        <div className="absolute top-1/2 -translate-y-1/2 left-[7%] z-10 w-[48%] max-w-[520px]">
-          <h1 className="text-5xl xl:text-6xl font-extrabold text-white leading-tight mb-4 drop-shadow-lg">
+        <div className="absolute top-1/2 -translate-y-1/2 left-[10%] xl:left-[12%] z-10 w-[44%] max-w-[580px]">
+          <h1 className="text-5xl xl:text-[3.75rem] font-extrabold text-white leading-[1.08] mb-5 drop-shadow-lg">
             Mangrove<br />Monitoring &amp;<br />
             <span style={{color: '#35C875'}}>Restoration</span> System
           </h1>
-          <p className="text-white/75 italic text-base mb-7 drop-shadow">
+          <p className="text-white/80 italic text-lg mb-7 drop-shadow">
             Together for healthier mangroves, a greener tomorrow.
           </p>
           {/* Feature chips */}
@@ -356,7 +356,7 @@ export default function LoginPage() {
             ].map(({ icon: Icon, label }) => (
               <div
                 key={label}
-                className="flex items-center gap-1.5 bg-black/30 backdrop-blur-sm border border-white/20 rounded-full px-3 py-1.5 text-xs text-white"
+                className="flex items-center gap-1.5 bg-black/30 backdrop-blur-sm border border-white/20 rounded-full px-3.5 py-1.5 text-xs text-white"
               >
                 <Icon className="w-3.5 h-3.5 text-green-300 shrink-0" aria-hidden="true" />
                 {label}
@@ -366,7 +366,7 @@ export default function LoginPage() {
         </div>
 
         {/* ── Bottom-left cursive tagline ── */}
-        <div className="absolute bottom-8 left-8 z-10" aria-hidden="true">
+        <div className="absolute bottom-8 left-[10%] xl:left-[12%] z-10" aria-hidden="true">
           <p className="font-serif italic text-lg text-white/90 drop-shadow">
             Healthy Mangroves. A Resilient{' '}
             <span style={{color: '#35C875'}}>Tomorrow.</span>
@@ -374,7 +374,7 @@ export default function LoginPage() {
         </div>
 
         {/* ── Right-side login card ── */}
-        <div className="absolute top-1/2 -translate-y-1/2 right-[8%] xl:right-[12%] z-20 w-[360px] xl:w-[390px]">
+        <div className="absolute top-1/2 -translate-y-1/2 right-[10%] xl:right-[12%] z-20 w-[360px] xl:w-[395px]">
           <div className="bg-[#F8FAF5] rounded-[20px] shadow-2xl border border-white/60 p-7">
 
             {/* Card header */}

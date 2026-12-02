@@ -17,6 +17,55 @@ interface SidebarLayoutProps {
   subtitle?: string
 }
 
+const ROUTE_HEADERS: Array<{ prefix: string; title: string; subtitle: string }> = [
+  { prefix: '/menro/dashboard',    title: 'MENRO Dashboard',          subtitle: 'Restoration overview, reports & events' },
+  { prefix: '/field/dashboard',    title: 'Bantay Bakawan Dashboard', subtitle: 'Field monitoring, plantings & alerts' },
+  { prefix: '/staff/dashboard',    title: 'Staff Dashboard',          subtitle: 'Operations & community coordination' },
+  { prefix: '/denr/dashboard',     title: 'DENR Oversight',           subtitle: 'Mangrove compliance & analytics' },
+  { prefix: '/evaluator/dashboard',title: 'Evaluator Dashboard',      subtitle: 'Scientific verification & survival metrics' },
+  { prefix: '/volunteer/dashboard',title: 'Volunteer Dashboard',      subtitle: 'Events, reports & coastal impact' },
+  { prefix: '/volunteer/joined-events', title: 'Joined Events',       subtitle: 'Your registered planting activities' },
+  { prefix: '/volunteer/requests', title: 'My Event Requests',        subtitle: 'Track your submitted planting requests' },
+  { prefix: '/dashboard',          title: 'Dashboard',                subtitle: 'Mangrove monitoring & activity overview' },
+  { prefix: '/admin/users',        title: 'User Management',          subtitle: 'Manage platform accounts & roles' },
+  { prefix: '/admin/backup',       title: 'Backup & Recovery',        subtitle: 'Database snapshots & system restore' },
+  { prefix: '/admin/logs',         title: 'System Logs',              subtitle: 'Audit trail across user actions' },
+  { prefix: '/admin/settings',     title: 'System Settings',          subtitle: 'Platform identity, timezone & security' },
+  { prefix: '/admin/reports',      title: 'System Reports',           subtitle: 'Administrative summaries & exports' },
+  { prefix: '/admin/threat-reports', title: 'Threat Reports',         subtitle: 'Review & resolve field threat cases' },
+  { prefix: '/admin',              title: 'Super Admin Dashboard',    subtitle: 'System health, users & analytics' },
+  { prefix: '/reports/mangrove',   title: 'Generate Report',          subtitle: 'Official MENRO & DENR documentation' },
+  { prefix: '/reports/new',        title: 'Report Threat',            subtitle: 'Submit field observation & species photo' },
+  { prefix: '/reports/',           title: 'Report Details',           subtitle: 'Threat timeline, species & monitoring updates' },
+  { prefix: '/reports',            title: 'Reports',                  subtitle: 'Submitted mangrove & threat reports' },
+  { prefix: '/monitoring/new',     title: 'Monitor Growth',           subtitle: 'Log survival & growth check-ins' },
+  { prefix: '/monitoring',         title: 'Monitoring Records',       subtitle: 'Field survival & height tracking' },
+  { prefix: '/plantation/new',     title: 'New Plantation Record',    subtitle: 'Log newly planted mangrove seedlings' },
+  { prefix: '/plantation/',        title: 'Plantation Record',        subtitle: 'Planting details, location & monitoring' },
+  { prefix: '/plantation',         title: 'Plantation Records',       subtitle: 'Manage & inspect planted mangrove cohorts' },
+  { prefix: '/ecosystem/new',      title: 'Ecosystem Record',         subtitle: 'Log salinity, pH & tidal conditions' },
+  { prefix: '/events/request',     title: 'Request Planting Event',   subtitle: 'Propose a community mangrove event' },
+  { prefix: '/events',             title: 'Planting Events',          subtitle: 'Schedules, capacity & registrations' },
+  { prefix: '/seedlings',          title: 'Seedling Inventory',       subtitle: 'Track nursery stock & dispatches' },
+  { prefix: '/sites/new',          title: 'New Restoration Site',     subtitle: 'Register a coastal mangrove site' },
+  { prefix: '/sites/',             title: 'Site Details',             subtitle: 'Site profile, species & field records' },
+  { prefix: '/sites',              title: 'Restoration Sites',        subtitle: 'Gloria coastal mangrove sites' },
+  { prefix: '/map',                title: 'Live Map',                 subtitle: 'Interactive coastal sites & threat pins' },
+  { prefix: '/analytics',          title: 'Analytics',                subtitle: 'Survival rates, plantings & trends' },
+  { prefix: '/articles',           title: 'Tips & Guides',            subtitle: 'Mangrove restoration & field guides' },
+  { prefix: '/announcements',      title: 'Announcements',            subtitle: 'Official advisories & updates' },
+  { prefix: '/projects',           title: 'Restoration Projects',     subtitle: 'Ongoing mangrove restoration initiatives' },
+  { prefix: '/profile',            title: 'My Profile',               subtitle: 'Account details & preferences' },
+]
+
+function resolveHeaderMeta(pathname: string, title?: string, subtitle?: string) {
+  const match = ROUTE_HEADERS.find(r => pathname === r.prefix || pathname.startsWith(r.prefix))
+  return {
+    title: title || match?.title || 'BAKAWATCH',
+    subtitle: subtitle || match?.subtitle || 'MENRO Gloria · Mangrove Monitoring System',
+  }
+}
+
 // ── Active-link resolver (shared by sidebar and bottom nav) ──────────────────
 function useActiveHref(navLinks: ReturnType<typeof getNavLinks>): string | null {
   const pathname  = usePathname()
@@ -209,6 +258,8 @@ export default function SidebarLayout({ children, title, subtitle }: SidebarLayo
   const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)
   const navLinks = getNavLinks(user?.role)
+  const pathname = usePathname()
+  const headerMeta = resolveHeaderMeta(pathname, title, subtitle)
 
   async function handleLogout() {
     await logout()
@@ -216,11 +267,11 @@ export default function SidebarLayout({ children, title, subtitle }: SidebarLayo
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#f5f7f5]">
+    <div className="flex h-screen overflow-hidden bg-[#f3f7f4]">
 
       {/* ── Desktop sidebar ── */}
       <aside
-        className="hidden md:flex flex-col w-52 shrink-0 bg-[#1a4731] overflow-hidden"
+        className="hidden md:flex flex-col w-56 shrink-0 bg-gradient-to-b from-[#163f2b] to-[#0f2d1e] shadow-xl overflow-hidden"
         aria-label="Main navigation"
       >
         <SidebarContent
@@ -275,34 +326,35 @@ export default function SidebarLayout({ children, title, subtitle }: SidebarLayo
       {/* ── Main content area ── */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
-        {/* Top bar */}
-        <header className="bg-white border-b border-gray-100 shadow-[0_1px_0_rgba(0,0,0,0.06)] px-6 h-14 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
+        {/* Uniform Top Bar */}
+        <header className="bg-gradient-to-r from-white via-white to-emerald-50/40 border-b border-emerald-950/[0.08] shadow-[0_1px_3px_rgba(6,78,59,0.05)] px-4 sm:px-6 h-16 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <button
-              className="md:hidden p-1.5 rounded-lg hover:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+              className="md:hidden p-2 rounded-xl hover:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav"
             >
-              <Menu className="w-5 h-5 text-gray-600" aria-hidden="true" />
+              <Menu className="w-5 h-5 text-gray-700" aria-hidden="true" />
             </button>
-            {title && (
-              <div>
-                <h1 className="text-sm font-bold text-gray-900 leading-tight">{title}</h1>
-                {subtitle && <p className="text-xs text-gray-400 leading-tight">{subtitle}</p>}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="hidden sm:inline-block w-1.5 h-5 rounded-full bg-gradient-to-b from-primary-500 to-forest-700" aria-hidden="true" />
+                <h1 className="text-base font-bold text-gray-900 leading-tight truncate">{headerMeta.title}</h1>
               </div>
-            )}
+              <p className="text-xs text-gray-500 leading-tight truncate sm:pl-3.5">{headerMeta.subtitle}</p>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             {user ? (
               <>
                 <NotificationBell />
-                <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-50 text-primary-700">
+                <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-gradient-to-b from-primary-50 to-emerald-100/70 text-primary-800 border border-primary-200/80 shadow-sm">
                   {roleLabel[user.role ?? ''] ?? user.role}
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary-400 to-forest-600 text-white flex items-center justify-center text-xs font-bold">
-                  {user.name?.[0]?.toUpperCase() ?? '?'}
+                <div className="icon-3d w-9 h-9 rounded-xl bg-gradient-to-br from-primary-500 to-forest-700 text-white flex items-center justify-center text-xs font-bold">
+                  <span className="relative z-10">{user.name?.[0]?.toUpperCase() ?? '?'}</span>
                 </div>
               </>
             ) : (

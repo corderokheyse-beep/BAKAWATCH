@@ -56,6 +56,7 @@ class AuthController extends Controller
             'email_verified_at' => now(),
         ]);
 
+        $user->forceFill(['last_active_at' => now()])->saveQuietly();
         $token = $user->createToken('auth_token', ['*'], now()->addDays(7))->plainTextToken;
         ActivityLog::record('user.registered', $user);
 
@@ -111,6 +112,7 @@ class AuthController extends Controller
 
         // Revoke old tokens and issue a fresh expiring token
         $user->tokens()->delete();
+        $user->forceFill(['last_active_at' => now()])->saveQuietly();
         $token = $user->createToken('auth_token', ['*'], now()->addDays(7))->plainTextToken;
 
         ActivityLog::record('user.login', $user);
@@ -213,6 +215,7 @@ class AuthController extends Controller
 
         // Issue a fresh Sanctum token (revoking old ones), mirroring /auth/login.
         $user->tokens()->delete();
+        $user->forceFill(['last_active_at' => now()])->saveQuietly();
         $token = $user->createToken('auth_token', ['*'], now()->addDays(7))->plainTextToken;
 
         ActivityLog::record('user.login', $user);
@@ -238,7 +241,12 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json($request->user());
+        $user = $request->user();
+        if ($user && (! $user->last_active_at || $user->last_active_at->lt(now()->subMinutes(5)))) {
+            $user->forceFill(['last_active_at' => now()])->saveQuietly();
+        }
+
+        return response()->json($user);
     }
 
     // ─── Update Profile ────────────────────────────────────────────────────────

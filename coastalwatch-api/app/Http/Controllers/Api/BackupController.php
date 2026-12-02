@@ -208,12 +208,34 @@ class BackupController extends Controller
     /** Dump a PostgreSQL or MySQL database to a .sql file. */
     private function backupViaDump(string $driver, string $backupDir, string $timestamp): array
     {
-        $conn     = config("database.connections.{$driver}");
+        $conn     = config("database.connections.{$driver}") ?? [];
         $host     = $conn['host']     ?? '127.0.0.1';
         $port     = $conn['port']     ?? ($driver === 'pgsql' ? '5432' : '3306');
         $database = $conn['database'] ?? '';
         $username = $conn['username'] ?? '';
         $password = $conn['password'] ?? '';
+        $sslmode  = $conn['sslmode']  ?? '';
+
+        // Render and managed DBs supply DATABASE_URL in $conn['url'], leaving
+        // $conn['host'] / $conn['database'] at placeholder defaults.
+        if (! empty($conn['url'])) {
+            $parsed = parse_url((string) $conn['url']);
+            if (is_array($parsed)) {
+                $host     = $parsed['host'] ?? $host;
+                $port     = $parsed['port'] ?? $port;
+                $username = isset($parsed['user']) ? urldecode($parsed['user']) : $username;
+                $password = isset($parsed['pass']) ? urldecode($parsed['pass']) : $password;
+                if (! empty($parsed['path'])) {
+                    $database = ltrim($parsed['path'], '/');
+                }
+                if (! empty($parsed['query'])) {
+                    parse_str($parsed['query'], $q);
+                    if (! empty($q['sslmode'])) {
+                        $sslmode = (string) $q['sslmode'];
+                    }
+                }
+            }
+        }
 
         $filename = "backup_{$timestamp}.sql";
         $filePath = $backupDir . DIRECTORY_SEPARATOR . $filename;
@@ -221,24 +243,73 @@ class BackupController extends Controller
         if ($driver === 'pgsql') {
             $process = new Process([
                 $this->resolveBinary('pg_dump'),
-                '--host', $host, '--port', (string) $port,
-                '--username', $username, '--no-password',
-                '--file', $filePath, $database,
+                '--host', (string) $host,
+                '--port', (string) $port,
+                '--username', (string) $username,
+                '--no-password',
+                '--file', $filePath,
+                (string) $database,
             ]);
-            $process->setEnv(['PGPASSWORD' => $password]);
-        } else { // mysql
-            $process = new Process([
-                $this->resolveBinary('mysqldump'),
-                '--host=' . $host, '--port=' . $port,
-                '--user=' . $username, '--password=' . $password,
-                '--result-file=' . $filePath, $database,
-            ]);
+            $env = ['PGPASSWORD' => (string) $password];
+            if ($sslmode !== '') {
+                $env['PGSSLMODE'] = $sslmode;
+            }
+            $process->setEnv($env);
+            $process->setTimeout(300);
+
+            try {
+                $process->mustRun();
+            } catch (\Throwable $e) {
+                // Fallback when pg_dump is missing or version-mismatched on container hosts.
+                file_put_contents($filePath, $this->dumpPgsqlViaPdo());
+            }
+
+            return [$filePath, $filename];
         }
+
+        // mysql
+        $process = new Process([
+            $this->resolveBinary('mysqldump'),
+            '--host=' . $host, '--port=' . $port,
+            '--user=' . $username, '--password=' . $password,
+            '--result-file=' . $filePath, $database,
+        ]);
 
         $process->setTimeout(300);
         $process->mustRun();
 
         return [$filePath, $filename];
+    }
+
+    /** Portable PDO fallback dump for PostgreSQL tables and data. */
+    private function dumpPgsqlViaPdo(): string
+    {
+        $out = "-- BAKAWATCH PostgreSQL PDO backup — " . now()->toIso8601String() . "\nBEGIN;\n";
+        $tables = DB::select(
+            "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE 'spatial_ref_sys' ORDER BY tablename"
+        );
+
+        foreach ($tables as $t) {
+            $table = $t->tablename;
+            $out .= "\n-- Table: {$table}\n";
+            foreach (DB::table($table)->cursor() as $row) {
+                $arr  = (array) $row;
+                $cols = array_keys($arr);
+                $vals = array_map(static function ($v): string {
+                    if ($v === null) return 'NULL';
+                    if (is_bool($v)) return $v ? 'TRUE' : 'FALSE';
+                    if (is_int($v) || is_float($v)) return (string) $v;
+                    return "'" . str_replace("'", "''", (string) $v) . "'";
+                }, array_values($arr));
+
+                $colSql = implode(', ', array_map(static fn ($c) => "\"{$c}\"", $cols));
+                $valSql = implode(', ', $vals);
+                $out .= "INSERT INTO \"{$table}\" ({$colSql}) VALUES ({$valSql}) ON CONFLICT DO NOTHING;\n";
+            }
+        }
+
+        $out .= "\nCOMMIT;\n";
+        return $out;
     }
 
     private function pruneOldBackups(string $backupDir): void

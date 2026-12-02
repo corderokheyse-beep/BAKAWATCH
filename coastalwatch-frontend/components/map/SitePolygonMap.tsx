@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import type { RestorationSite, SiteSpeciesRef } from '@/lib/types'
+import type { RestorationSite, SiteSpeciesRef, SiteType } from '@/lib/types'
 import api from '@/lib/api'
 import { addSiteArea, updateSiteArea, deleteSiteArea } from '@/lib/mangrove-api'
+import { SITE_TYPE_CONFIG, SITE_TYPE_OPTIONS } from '@/lib/mangrove-sites'
 import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
 import { X, MapPin, Leaf, TreePine, BarChart2, Clock, Ban, Sprout, User as UserIcon, Loader2, Pencil } from 'lucide-react'
 
@@ -43,14 +44,14 @@ const GLORIA_FALLBACK: [number, number] = [12.9330, 121.4800]
 // Village-center coordinates for Gloria's 8 coastal barangays (used when a site
 // has no explicit latitude/longitude or polygon centroid).
 const BARANGAY_COORDS: Record<string, [number, number]> = {
-  'agsalin':      [12.8838292, 121.4727700],
-  'maragooc':     [12.8965308, 121.4728645],
-  'guimbonan':    [12.9051536, 121.4748765],
-  'sta. theresa': [12.9179488, 121.4821010],
-  'balete':       [12.9349593, 121.4714367],
+  'agsalin':      [12.8838292, 121.4842000],
+  'maragooc':     [12.8965308, 121.4835000],
+  'guimbonan':    [12.9051536, 121.4838000],
+  'sta. theresa': [12.9179488, 121.4848000],
+  'balete':       [12.9349593, 121.4880000],
   'san antonio':  [12.9450137, 121.4926727],
-  'kawit':        [12.9624753, 121.4811897],
-  'tambong':      [12.9720401, 121.4888646],
+  'kawit':        [12.9624753, 121.4902000],
+  'tambong':      [12.9720401, 121.4912000],
 }
 
 // Status glyphs are drawn as inline SVG paths (no emoji) so they render
@@ -72,12 +73,20 @@ const STATUS_CONFIG: Record<string, {
   inactive:    { color: '#4b5563', fill: '#9ca3af', label: 'Inactive',    bg: '#f9fafb', text: '#4b5563' },
 }
 
-function buildPinHtml(cfg: typeof STATUS_CONFIG[string], statusKey: string, label: string, isSelected: boolean): string {
+function buildPinHtml(
+  cfg: typeof STATUS_CONFIG[string],
+  statusKey: string,
+  label: string,
+  isSelected: boolean,
+  siteType?: SiteType,
+): string {
   const size  = isSelected ? 48 : 40
   const dim    = size + 10
   const cx     = dim / 2
   const cy     = dim / 2 - 2
-  const glyph  = STATUS_GLYPH[statusKey] ?? STATUS_GLYPH.active
+  const typeCfg = SITE_TYPE_CONFIG[siteType ?? 'planting_site'] ?? SITE_TYPE_CONFIG.planting_site
+  const ringPattern = typeCfg.ringPattern ? `stroke-dasharray="${typeCfg.ringPattern}"` : ''
+  const ringExtra = `<circle cx="${cx}" cy="${cy}" r="${size / 2 + 4}" fill="none" stroke="${typeCfg.ringColor}" stroke-width="2.5" ${ringPattern}/>`
   const pulse  = isSelected
     ? `<circle cx="${cx}" cy="${cy + 2}" r="${size / 2 + 6}" fill="${cfg.fill}" opacity="0.18"/>`
     : ''
@@ -86,17 +95,24 @@ function buildPinHtml(cfg: typeof STATUS_CONFIG[string], statusKey: string, labe
       filter:drop-shadow(0 4px 10px rgba(0,0,0,0.28))">
       <svg width="${dim}" height="${dim}" viewBox="0 0 ${dim} ${dim}" xmlns="http://www.w3.org/2000/svg">
         ${pulse}
+        ${ringExtra}
         <circle cx="${cx}" cy="${cy}" r="${size / 2}" fill="${cfg.fill}" stroke="white" stroke-width="3"/>
-        <g transform="translate(${cx} ${cy}) scale(${isSelected ? 1.15 : 1})">${glyph}</g>
+        <text x="${cx}" y="${cy + 7}" text-anchor="middle" font-size="${isSelected ? 22 : 17}" font-family="system-ui">${typeCfg.marker}</text>
         <polygon
           points="${cx - 5},${cy + size / 2} ${cx + 5},${cy + size / 2} ${cx},${cy + size / 2 + 10}"
           fill="${cfg.fill}" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>
       </svg>
-      <div style="background:white;color:${cfg.text};font-size:10px;font-weight:700;
-        font-family:Inter,system-ui,sans-serif;padding:2px 8px;border-radius:20px;
-        border:1.5px solid ${cfg.color};white-space:nowrap;margin-top:-2px;
-        box-shadow:0 2px 6px rgba(0,0,0,0.15);max-width:130px;overflow:hidden;
-        text-overflow:ellipsis;">${label}</div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:-2px;">
+        <div style="background:white;color:${cfg.text};font-size:10px;font-weight:700;
+          font-family:inherit;padding:2px 8px;border-radius:20px;
+          border:1.5px solid ${cfg.color};white-space:nowrap;
+          box-shadow:0 2px 6px rgba(0,0,0,0.15);max-width:130px;overflow:hidden;
+          text-overflow:ellipsis;">${label}</div>
+        <div style="background:${typeCfg.badgeBg};color:${typeCfg.badgeText};font-size:9px;font-weight:700;
+          font-family:inherit;padding:1px 6px;border-radius:20px;
+          border:1px solid ${typeCfg.ringColor};white-space:nowrap;
+          box-shadow:0 1px 4px rgba(0,0,0,0.10);">${typeCfg.label}</div>
+      </div>
     </div>`
 }
 
@@ -391,7 +407,7 @@ export default function SitePolygonMap({
       const label   = site.barangay ?? site.name.split(' ').slice(0, 2).join(' ')
       const pinIcon = L.divIcon({
         className:  '',
-        html:       buildPinHtml(cfg, site.status, label, isSelected),
+        html:       buildPinHtml(cfg, site.status, label, isSelected, site.site_type),
         iconSize:   [isSelected ? 58 : 50, isSelected ? 78 : 68],
         iconAnchor: [isSelected ? 29 : 25, isSelected ? 74 : 64],
       })
@@ -661,6 +677,24 @@ export default function SitePolygonMap({
               </div>
             )
           })}
+          {/* Site Type key */}
+          <div className="border-t border-gray-100 pt-2 mt-1 space-y-1.5">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Site Type</p>
+            {SITE_TYPE_OPTIONS.map(({ value }) => {
+              const tc = SITE_TYPE_CONFIG[value]
+              return (
+                <div key={value} className="flex items-center gap-2">
+                  <span
+                    className="w-4 h-4 rounded-full flex items-center justify-center text-[10px] shrink-0"
+                    style={{ background: tc.badgeBg, border: `1.5px solid ${tc.ringColor}` }}
+                  >
+                    {tc.marker}
+                  </span>
+                  <span className="text-gray-700 font-medium leading-tight">{tc.label}</span>
+                </div>
+              )
+            })}
+          </div>
           {/* Drawn-area colour key */}
           <div className="border-t border-gray-100 pt-2 mt-1 space-y-1.5">
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Area</p>
@@ -681,7 +715,7 @@ export default function SitePolygonMap({
             <div
               onWheel={e => e.stopPropagation()}
               onDoubleClick={e => e.stopPropagation()}
-              className="pointer-events-auto w-full max-h-[26rem] sm:max-h-full flex flex-col bg-white/98 backdrop-blur-sm rounded-2xl shadow-xl border border-gray-100 overflow-hidden animate-in slide-in-from-right-4 duration-200"
+              className="pointer-events-auto w-full max-h-[26rem] sm:max-h-full flex flex-col bg-[#072b26]/90 backdrop-blur-md rounded-2xl shadow-xl border border-white/15 overflow-hidden animate-in slide-in-from-right-4 duration-200"
             >
               <div className="px-4 py-3 flex items-start justify-between gap-2 shrink-0" style={{ background: cfg.bg, borderBottom: `3px solid ${cfg.color}` }}>
               <div className="flex items-center gap-2.5 min-w-0">
@@ -713,11 +747,11 @@ export default function SitePolygonMap({
               </button>
             </div>
 
-            <div className="p-3.5 space-y-2.5 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            <div className="p-3.5 space-y-2.5 flex-1 min-h-0 overflow-y-auto overscroll-contain text-white">
               {selected.barangay && (
-                <div className="flex items-center gap-2 text-xs text-gray-700">
-                  <MapPin className="w-3.5 h-3.5 text-primary-500 shrink-0" />
-                  <span className="font-semibold">Brgy. {selected.barangay}, Gloria, Oriental Mindoro</span>
+                <div className="flex items-center gap-2 text-xs text-white">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  <span className="font-semibold text-white">Brgy. {selected.barangay}, Gloria, Oriental Mindoro</span>
                 </div>
               )}
 
@@ -798,25 +832,25 @@ export default function SitePolygonMap({
 
               {/* Mangrove species documented at this site */}
               <div>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
-                  <Leaf className="w-3 h-3 text-primary-500" />
+                <p className="text-xs font-bold text-white uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <Leaf className="w-3.5 h-3.5 text-emerald-300" />
                   Mangrove Species{species && species.length > 0 ? ` (${species.length})` : ''}
-                  {speciesLoading && <Loader2 className="w-3 h-3 text-gray-300 animate-spin" />}
+                  {speciesLoading && <Loader2 className="w-3 h-3 text-white/70 animate-spin" />}
                 </p>
                 {species && species.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {species.map(sp => (
                       <span key={sp.id}
                         title={sp.local_name ? `${sp.scientific_name} · ${sp.local_name}` : sp.scientific_name}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-primary-700 bg-primary-50 border border-primary-100 rounded-full px-2 py-0.5">
-                        <Leaf className="w-2.5 h-2.5" />
+                        className="inline-flex items-center gap-1 text-xs font-medium text-primary-700 bg-primary-50 border border-primary-100 rounded-full px-2.5 py-0.5">
+                        <Leaf className="w-3 h-3" />
                         <span className="italic">{sp.scientific_name}</span>
-                        {sp.local_name && <span className="text-primary-400 not-italic">· {sp.local_name}</span>}
+                        {sp.local_name && <span className="text-primary-500 not-italic">· {sp.local_name}</span>}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-gray-400 italic">
+                  <p className="text-xs text-white/90 italic">
                     {speciesLoading ? 'Loading species...' : 'No species recorded yet.'}
                   </p>
                 )}

@@ -16,14 +16,14 @@ export const COASTAL_BARANGAYS: {
   coords: [number, number]
   isHighlighted?: boolean
 }[] = [
-  { name: 'Agsalin',      coords: [12.8838292, 121.4727700], isHighlighted: true },
-  { name: 'Maragooc',     coords: [12.8965308, 121.4728645] },
-  { name: 'Guimbonan',    coords: [12.9051536, 121.4748765] },
-  { name: 'Sta. Theresa', coords: [12.9179488, 121.4821010] },
-  { name: 'Balete',       coords: [12.9349593, 121.4714367] },
+  { name: 'Agsalin',      coords: [12.8838292, 121.4842000], isHighlighted: true },
+  { name: 'Maragooc',     coords: [12.8965308, 121.4835000] },
+  { name: 'Guimbonan',    coords: [12.9051536, 121.4838000] },
+  { name: 'Sta. Theresa', coords: [12.9179488, 121.4848000] },
+  { name: 'Balete',       coords: [12.9349593, 121.4880000] },
   { name: 'San Antonio',  coords: [12.9450137, 121.4926727] },
-  { name: 'Kawit',        coords: [12.9624753, 121.4811897] },
-  { name: 'Tambong',      coords: [12.9720401, 121.4888646] },
+  { name: 'Kawit',        coords: [12.9624753, 121.4902000] },
+  { name: 'Tambong',      coords: [12.9720401, 121.4912000] },
 ]
 
 // Tight bounds covering only the coastal strip of Gloria

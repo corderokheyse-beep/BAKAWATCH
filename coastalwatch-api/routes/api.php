@@ -330,6 +330,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('role:field_worker,menro,admin,staff')->group(function () {
         Route::post('/plantation-records', [PlantationRecordController::class, 'store']);
+        Route::put('/plantation-records/{plantationRecord}', [PlantationRecordController::class, 'update']);
+        Route::delete('/plantation-records/{plantationRecord}', [PlantationRecordController::class, 'destroy']);
     });
 
     // field_worker only for monitoring and ecosystem

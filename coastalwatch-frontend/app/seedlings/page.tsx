@@ -526,7 +526,7 @@ export default function SeedlingsPage() {
             { label: 'Total Received',  value: totalReceived.toLocaleString(),  color: 'text-blue-600',    bg: 'bg-blue-50',    border: 'border-l-4 border-blue-500' },
             { label: 'Total Planted',   value: totalPlanted.toLocaleString(),   color: 'text-green-600',   bg: 'bg-green-50',   border: 'border-l-4 border-green-500' },
             { label: 'Remaining Stock', value: totalRemaining.toLocaleString(), color: 'text-primary-600', bg: 'bg-primary-50', border: 'border-l-4 border-primary-500' },
-            { label: 'Identified Species', value: summary.length.toLocaleString(), color: 'text-purple-600',  bg: 'bg-purple-50',  border: 'border-l-4 border-purple-500' },
+            { label: 'Specie Stocks', value: summary.length.toLocaleString(), color: 'text-purple-600',  bg: 'bg-purple-50',  border: 'border-l-4 border-purple-500' },
           ].map(s => (
             <div key={s.label} className={`card ${s.border} ${s.bg}`}>
               <p className={`text-2xl font-extrabold ${s.color}`}>{s.value}</p>
@@ -862,6 +862,23 @@ export default function SeedlingsPage() {
                     </select>
                     {errors.species_name && <p className="err-msg">{errors.species_name}</p>}
                   </div>
+                  {/* Zonation — auto-populated from selected species */}
+                  {(() => {
+                    const z = getZonation(form.species_name)
+                    return (
+                      <div>
+                        <label className="label">Zonation</label>
+                        <input className="input bg-gray-50 text-gray-700"
+                          value={z ? z.simple : (form.species_name ? '—' : '')}
+                          placeholder="Auto-filled from the selected species" readOnly />
+                        {z && (
+                          <p className="text-[11px] text-gray-500 mt-1 leading-snug">
+                            {ZONE_DESCRIPTIONS[z.simple]}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })()}
                   <div className="grid grid-cols-3 gap-3">
                     {([
                       { key: 'quantity_received' as const, label: 'Received *', min: 1 },
@@ -937,6 +954,23 @@ export default function SeedlingsPage() {
                     </select>
                     {errors.species_name && <p className="err-msg">{errors.species_name}</p>}
                   </div>
+                  {/* Zonation — auto-populated from selected species */}
+                  {(() => {
+                    const z = getZonation(form.species_name)
+                    return (
+                      <div>
+                        <label className="label">Zonation</label>
+                        <input className="input bg-gray-50 text-gray-700"
+                          value={z ? z.simple : (form.species_name ? '—' : '')}
+                          placeholder="Auto-filled from the selected species" readOnly />
+                        {z && (
+                          <p className="text-[11px] text-gray-500 mt-1 leading-snug">
+                            {ZONE_DESCRIPTIONS[z.simple]}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })()}
 
                   {/* Zonation — auto from the selected species, with description */}
                   {(() => {

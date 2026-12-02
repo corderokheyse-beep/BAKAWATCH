@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\PlantationRecord;
 use App\Models\RestorationProject;
 use App\Models\RestorationSite;
+use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -27,10 +29,8 @@ class PublicStatsController extends Controller
             // Species monitored across Gloria restoration sites (confirmed field count).
             $speciesMonitored = 16;
 
-            // Trees planted: field plantation records + project tallies.
-            $plantationRecords = PlantationRecord::count();
-            $projectTrees      = (int) RestorationProject::sum('trees_planted');
-            $treesPlanted      = $plantationRecords + $projectTrees;
+            // Trees planted: reconciled across seedling inventory, field plantation records, and project tallies.
+            $treesPlanted = app(\App\Services\AnalyticsService::class)->totalPlantedTrees();
 
             // Total protected area from real site areas (hectares, 1 dp).
             $protectedArea = round((float) RestorationSite::sum('area_hectares'), 1);
@@ -53,6 +53,38 @@ class PublicStatsController extends Controller
 
             $activeProjects = RestorationProject::where('status', 'active')->count();
             $activeSites    = RestorationSite::where('status', 'active')->count();
+            $supportEmail   = Setting::where('key', 'support_email')->value('value') ?: 'menro.gloria@bakawatch.ph';
+
+            $siteByWorker = RestorationSite::whereNotNull('assigned_to')
+                ->get(['assigned_to', 'barangay', 'name'])
+                ->keyBy('assigned_to');
+
+            $bantayBakawans = User::where('role', 'field_worker')
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'phone'])
+                ->map(function (User $worker) use ($siteByWorker) {
+                    $site = $siteByWorker->get($worker->id);
+                    $barangay = $site?->barangay ? 'Brgy. ' . $site->barangay : null;
+                    return [
+                        'name'     => $worker->name,
+                        'barangay' => $barangay,
+                        'phone'    => $worker->phone ?: null,
+                    ];
+                })
+                ->values()
+                ->all();
+
+            $hasMarlon = collect($bantayBakawans)->contains(function (array $entry) {
+                return stripos($entry['name'] ?? '', 'Marlon') !== false;
+            });
+            if (! $hasMarlon) {
+                $bantayBakawans[] = [
+                    'name'     => 'Marlon Catipon',
+                    'barangay' => 'Brgy. Agsalin',
+                    'phone'    => '099787554332',
+                ];
+            }
 
             return [
                 'restoration_sites' => $sites,
@@ -61,6 +93,8 @@ class PublicStatsController extends Controller
                 'protected_area_ha' => $protectedArea,
                 'survival_rate'     => $survivalRate,   // null when no monitoring data yet
                 'active_projects'   => $activeProjects > 0 ? $activeProjects : $activeSites,
+                'support_email'     => $supportEmail,
+                'bantay_bakawans'   => $bantayBakawans,
             ];
         });
 

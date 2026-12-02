@@ -25,10 +25,17 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['"Century Gothic"', 'CenturyGothic', '"Didact Gothic"', 'AppleGothic', 'sans-serif'],
+        serif: ['"Century Gothic"', 'CenturyGothic', '"Didact Gothic"', 'AppleGothic', 'sans-serif'],
+        mono: ['"Century Gothic"', 'CenturyGothic', '"Didact Gothic"', 'AppleGothic', 'sans-serif'],
       },
       fontSize: {
-        '2xs': ['0.625rem', { lineHeight: '0.875rem' }],
+        '2xs': ['0.75rem', { lineHeight: '1.125rem' }],
+        'xs':  ['0.75rem', { lineHeight: '1.125rem' }],
+        'sm':  ['0.875rem', { lineHeight: '1.375rem' }],
+        'base':['0.875rem', { lineHeight: '1.375rem' }],
+        'lg':  ['1rem', { lineHeight: '1.5rem' }],
+        'xl':  ['1rem', { lineHeight: '1.5rem' }],
       },
       boxShadow: {
         'card':         '0 1px 4px 0 rgb(0 0 0 / 0.06)',

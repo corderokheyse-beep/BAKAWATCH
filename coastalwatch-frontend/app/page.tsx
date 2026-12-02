@@ -6,8 +6,8 @@ import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/lib/auth-context'
 import {
-  Map, ArrowRight, Shield, TreePine, ChevronRight, CalendarDays,
-  MapPin, Users, Leaf, Phone, BarChart2, ClipboardList, Activity,
+  Map, ArrowRight, Shield, TreePine, ChevronRight, ChevronLeft, CalendarDays,
+  MapPin, Users, Leaf, Phone, Mail, BarChart2, ClipboardList, Activity,
   Menu, X, ArrowUp, BookOpen,
 } from 'lucide-react'
 import BakawatchLogo from '@/components/ui/BakawatchLogo'
@@ -95,6 +95,37 @@ const TIPS_AND_GUIDES = [
   },
 ]
 
+const ABOUT_SLIDES = [
+  {
+    image: '/images/mangroove.jpg',
+    badge: 'Brgy. Agsalin Reserve',
+    category: 'Core Habitat',
+    title: '12-Hectare Mangrove Sanctuary & Nursery',
+    summary: 'Home to Rhizophora, Avicennia, and Sonneratia stands shielding Gloria’s eastern coastline from storm surges.',
+  },
+  {
+    image: '/images/pinamalayan_mangroove.jpg',
+    badge: 'Brgy. Sta. Theresa MPA',
+    category: 'Marine Protected Area',
+    title: '38.1-Hectare Coastal Fish Sanctuary',
+    summary: 'Thriving intertidal mangrove forest supporting local fisherfolk livelihoods and juvenile marine biodiversity.',
+  },
+  {
+    image: '/images/mangroove.jpg',
+    badge: 'Community Planting',
+    category: 'Volunteer Action',
+    title: 'Bantay Bakawan & Youth Restoration Drives',
+    summary: 'Regular coordinated planting and survival monitoring across eight coastal barangays in Gloria, Oriental Mindoro.',
+  },
+  {
+    image: '/images/pinamalayan_mangroove.jpg',
+    badge: 'Real-Time Monitoring',
+    category: 'Field Intelligence',
+    title: 'GPS-Verified Growth & Threat Tracking',
+    summary: 'Every seedling batch, height measurement, and coastal threat report is mapped and reviewed by MENRO Gloria.',
+  },
+]
+
 export default function HomePage() {
   const { user, homePath } = useAuth()
   const [events, setEvents]               = useState<PlantingEvent[]>([])
@@ -105,6 +136,8 @@ export default function HomePage() {
   const [mobileOpen, setMobile]   = useState(false)
   const [scrolled, setScrolled]   = useState(false)
   const [activeSection, setActiveSection] = useState<string>('hero')
+  const [slideIdx, setSlideIdx]   = useState(0)
+  const [carouselPaused, setCarouselPaused] = useState(false)
 
   useEffect(() => {
     fetchOpenEvents().then(setEvents).catch(() => {})
@@ -136,6 +169,14 @@ export default function HomePage() {
       observers.forEach(o => o.disconnect())
     }
   }, [])
+
+  useEffect(() => {
+    if (carouselPaused) return
+    const timer = setInterval(() => {
+      setSlideIdx(prev => (prev + 1) % ABOUT_SLIDES.length)
+    }, 4500)
+    return () => clearInterval(timer)
+  }, [carouselPaused])
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f0f7f0]">
@@ -321,42 +362,84 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Image collage */}
-            <div className="relative">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-3">
-                  <div className="relative h-48 rounded-2xl overflow-hidden shadow-lg group">
-                    <Image src="/images/mangroove.jpg" alt="Mangrove restoration" fill sizes="(max-width:768px) 100vw, 50vw" className="object-cover group-hover:scale-105 transition-transform duration-500" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-primary-900/40 to-transparent" />
-                    <div className="absolute bottom-3 left-3">
-                      <span className="text-xs font-semibold text-white bg-primary-600/80 backdrop-blur-sm px-2 py-1 rounded-lg">Agsalin Reserve</span>
+            {/* Edge-style auto-scrolling image/article carousel */}
+            <div
+              className="relative"
+              onMouseEnter={() => setCarouselPaused(true)}
+              onMouseLeave={() => setCarouselPaused(false)}
+            >
+              <div className="relative h-[360px] sm:h-[400px] rounded-3xl overflow-hidden shadow-xl border border-white/60 bg-primary-950">
+                {ABOUT_SLIDES.map((slide, idx) => (
+                  <div
+                    key={slide.title}
+                    className={`absolute inset-0 transition-opacity duration-700 ${
+                      idx === slideIdx ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+                    }`}
+                  >
+                    <Image
+                      src={slide.image}
+                      alt={slide.title}
+                      fill
+                      sizes="(max-width:768px) 100vw, 50vw"
+                      className="object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
+                    <div className="absolute top-4 left-4 flex items-center gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-white bg-primary-600/90 backdrop-blur-sm px-3 py-1 rounded-full">
+                        {slide.category}
+                      </span>
+                      <span className="text-xs font-semibold text-white/90 bg-black/45 backdrop-blur-sm px-3 py-1 rounded-full">
+                        {slide.badge}
+                      </span>
+                    </div>
+                    <div className="absolute bottom-12 left-5 right-5 text-white">
+                      <h3 className="text-xl font-bold leading-snug mb-1.5 drop-shadow">{slide.title}</h3>
+                      <p className="text-sm text-white/85 leading-relaxed line-clamp-2">{slide.summary}</p>
                     </div>
                   </div>
-                  <div className="relative h-32 rounded-2xl overflow-hidden shadow-lg bg-gradient-to-br from-primary-100 to-forest-100 flex items-center justify-center">
-                    <div className="text-center">
-                      <TreePine className="w-10 h-10 text-primary-600 mx-auto mb-1" />
-                      <p className="text-xs font-semibold text-primary-700">{mounted && stats ? `${stats.species_monitored} Species` : 'Mangrove Species'}</p>
-                    </div>
+                ))}
+
+                {/* Prev / Next controls */}
+                <button
+                  type="button"
+                  aria-label="Previous highlight"
+                  onClick={() => setSlideIdx(prev => (prev - 1 + ABOUT_SLIDES.length) % ABOUT_SLIDES.length)}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/65 text-white flex items-center justify-center backdrop-blur-sm transition-colors"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next highlight"
+                  onClick={() => setSlideIdx(prev => (prev + 1) % ABOUT_SLIDES.length)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/65 text-white flex items-center justify-center backdrop-blur-sm transition-colors"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+
+                {/* Indicator dots */}
+                <div className="absolute bottom-4 left-5 right-5 z-20 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    {ABOUT_SLIDES.map((s, idx) => (
+                      <button
+                        key={s.title}
+                        type="button"
+                        aria-label={`Slide ${idx + 1}`}
+                        onClick={() => setSlideIdx(idx)}
+                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                          idx === slideIdx ? 'w-7 bg-primary-400' : 'w-2 bg-white/45 hover:bg-white/75'
+                        }`}
+                      />
+                    ))}
                   </div>
-                </div>
-                <div className="space-y-3 mt-6">
-                  <div className="relative h-32 rounded-2xl overflow-hidden shadow-lg bg-gradient-to-br from-teal-100 to-primary-100 flex items-center justify-center">
-                    <div className="text-center">
-                      <Users className="w-10 h-10 text-teal-600 mx-auto mb-1" />
-                      <p className="text-xs font-semibold text-teal-700">Community Driven</p>
-                    </div>
-                  </div>
-                  <div className="relative h-48 rounded-2xl overflow-hidden shadow-lg group">
-                    <Image src="/images/pinamalayan_mangroove.jpg" alt="Mangrove forest" fill sizes="(max-width:768px) 100vw, 50vw" className="object-cover group-hover:scale-105 transition-transform duration-500" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-forest-900/40 to-transparent" />
-                    <div className="absolute bottom-3 left-3">
-                      <span className="text-xs font-semibold text-white bg-forest-600/80 backdrop-blur-sm px-2 py-1 rounded-lg">Sta. Theresa MPA</span>
-                    </div>
-                  </div>
+                  <span className="text-[11px] font-medium text-white/75">
+                    {carouselPaused ? 'Paused' : 'Auto-playing'} · {slideIdx + 1}/{ABOUT_SLIDES.length}
+                  </span>
                 </div>
               </div>
+
               {mounted && stats?.survival_rate != null && (
-                <div className="absolute -bottom-4 -right-4 bg-white rounded-2xl shadow-lg p-4 border border-primary-100">
+                <div className="absolute -bottom-4 -right-2 sm:-right-4 z-30 bg-white rounded-2xl shadow-lg p-4 border border-primary-100">
                   <p className="text-2xl font-extrabold text-primary-600">{stats.survival_rate}%</p>
                   <p className="text-xs text-gray-500">Avg. Survival Rate</p>
                 </div>
@@ -619,39 +702,70 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-2xl mx-auto">
-            {/* Bantay Bakawan */}
-            <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-primary-100 flex items-center justify-center mx-auto mb-4">
-                <Leaf className="w-7 h-7 text-primary-600" />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-4xl mx-auto">
+            {/* MENRO Office */}
+            <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 flex flex-col justify-between">
+              <div className="text-center">
+                <div className="w-14 h-14 rounded-2xl bg-forest-100 flex items-center justify-center mx-auto mb-4">
+                  <Users className="w-7 h-7 text-forest-600" />
+                </div>
+                <h3 className="text-lg font-bold text-gray-900 mb-1">MENRO Office</h3>
+                <p className="text-xs text-gray-500 mb-5">Municipal Environment and Natural Resources Office</p>
               </div>
-              <h3 className="font-bold text-gray-900 mb-1">Bantay Bakawan</h3>
-              <p className="text-xs text-gray-400 mb-4">Mangrove Watch Personnel</p>
-              <a href="tel:09983024938"
-                className="inline-flex items-center gap-2 bg-primary-50 hover:bg-primary-100 text-primary-700 font-semibold text-sm px-5 py-2.5 rounded-xl transition-colors">
-                <Phone className="w-4 h-4" /> 0998 302 4938
-              </a>
+              <div className="space-y-3">
+                <a href="tel:09177707649"
+                  className="w-full inline-flex items-center justify-center gap-2 bg-forest-50 hover:bg-forest-100 text-forest-700 font-semibold text-sm px-5 py-2.5 rounded-xl transition-colors">
+                  <Phone className="w-4 h-4" /> 0917 770 7649
+                </a>
+                <a href={`mailto:${stats?.support_email ?? 'menro.gloria@bakawatch.ph'}`}
+                  className="w-full inline-flex items-center justify-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-medium text-sm px-5 py-2.5 rounded-xl transition-colors break-all">
+                  <Mail className="w-4 h-4 text-forest-600 shrink-0" />
+                  <span>{stats?.support_email ?? 'menro.gloria@bakawatch.ph'}</span>
+                </a>
+                <div className="flex items-start gap-2 text-xs text-gray-500 pt-2 border-t border-gray-100">
+                  <MapPin className="w-4 h-4 text-primary-500 shrink-0 mt-0.5" />
+                  <span>Municipal Hall Compound, Gloria, Oriental Mindoro, Philippines</span>
+                </div>
+              </div>
             </div>
 
-            {/* MENRO Head */}
-            <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-forest-100 flex items-center justify-center mx-auto mb-4">
-                <Users className="w-7 h-7 text-forest-600" />
+            {/* Bantay Bakawan Personnel */}
+            <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300">
+              <div className="text-center mb-5">
+                <div className="w-14 h-14 rounded-2xl bg-primary-100 flex items-center justify-center mx-auto mb-4">
+                  <Leaf className="w-7 h-7 text-primary-600" />
+                </div>
+                <h3 className="text-lg font-bold text-gray-900 mb-1">Bantay Bakawan</h3>
+                <p className="text-xs text-gray-500">Coastal Barangay Mangrove Watch Personnel</p>
               </div>
-              <h3 className="font-bold text-gray-900 mb-1">MENRO Office</h3>
-              <p className="text-xs text-gray-400 mb-4">Municipal Environment Officer</p>
-              <a href="tel:09177707649"
-                className="inline-flex items-center gap-2 bg-forest-50 hover:bg-forest-100 text-forest-700 font-semibold text-sm px-5 py-2.5 rounded-xl transition-colors">
-                <Phone className="w-4 h-4" /> 0917 770 7649
-              </a>
-            </div>
-          </div>
-
-          {/* Office info */}
-          <div className="mt-8 text-center">
-            <div className="inline-flex items-center gap-2 text-sm text-gray-500">
-              <MapPin className="w-4 h-4 text-primary-500" />
-              Municipal Environment and Natural Resources Office (MENRO), Gloria, Oriental Mindoro, Philippines
+              <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                {(stats?.bantay_bakawans && stats.bantay_bakawans.length > 0
+                  ? stats.bantay_bakawans
+                  : [{ name: 'Marlon Catipon', barangay: 'Brgy. Agsalin', phone: '099787554332' }]
+                ).map((person, idx) => (
+                  <div
+                    key={`${person.name}-${idx}`}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-primary-50/70 border border-primary-100 px-4 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-gray-900 truncate">{person.name}</p>
+                      <p className="text-xs text-primary-700 font-medium truncate">
+                        {person.barangay ? `${person.barangay} Bantay Bakawan` : 'Bantay Bakawan'}
+                      </p>
+                    </div>
+                    {person.phone ? (
+                      <a
+                        href={`tel:${person.phone.replace(/\s+/g, '')}`}
+                        className="inline-flex items-center gap-1.5 bg-white hover:bg-primary-600 hover:text-white text-primary-700 font-semibold text-xs px-3 py-1.5 rounded-xl border border-primary-200 transition-colors shrink-0"
+                      >
+                        <Phone className="w-3.5 h-3.5" /> {person.phone}
+                      </a>
+                    ) : (
+                      <span className="text-[11px] text-gray-400 shrink-0">Via MENRO</span>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>

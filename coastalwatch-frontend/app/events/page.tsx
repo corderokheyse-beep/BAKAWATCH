@@ -13,7 +13,8 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
 import { formatDate } from '@/lib/utils'
 import { getZonation } from '@/lib/mangrove-zonation'
-import type { PlantingEvent, RestorationSite, MangroveSpecies } from '@/lib/types'
+import type { PlantingEvent, RestorationSite, MangroveSpecies, SeedlingAvailability } from '@/lib/types'
+import EventScheduleConditionHint from '@/components/events/EventScheduleConditionHint'
 import { Calendar, MapPin, Users, CheckCircle2, TreePine, Loader2, Clock, Plus, X, Pencil, Trash2, Building2, Eye, CheckCircle, XCircle, RefreshCw, Search, UserCheck, Send, User, Mail, Phone, Leaf } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { cn } from '@/lib/utils'
@@ -122,16 +123,18 @@ function EventsPageInner() {
   const [submitting, setSubmitting]   = useState(false)
   // Create-event modal extras
   const [speciesOptions, setSpeciesOptions] = useState<MangroveSpecies[]>([])
+  const [seedlingAvailability, setSeedlingAvailability] = useState<SeedlingAvailability[]>([])
+  const [availabilityLoading, setAvailabilityLoading] = useState(false)
   const [siteSearch, setSiteSearch]   = useState('')
   const [siteDropdownOpen, setSiteDropdownOpen] = useState(false)
   const [confirmCreate, setConfirmCreate] = useState(false)
 
-  const canManage = user && (user.role === 'menro' || user.role === 'staff')
+  const canManage = user && (user.role === 'menro' || user.role === 'staff' || user.role === 'admin')
   const canConfirm = user?.role === 'field_worker'
   const canRegister = user?.role === 'volunteer' || user?.role === 'user' || user?.role === 'public'
 
-  // â”€â”€ Plantation event requests (menro/staff only) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  type RequestStatus = 'pending' | 'approved' | 'rejected'
+  // Plantation event requests (menro/staff/admin)
+  type RequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
   interface EventRequest {
     id: number; organization_name: string; contact_person: string
     contact_email: string; contact_phone?: string; event_name: string
@@ -276,6 +279,19 @@ function EventsPageInner() {
       fetchMyAttendance().then(rows => setAttendance(new Set(rows.map(r => r.planting_event_id)))).catch(() => {})
     }
   }, [authLoading, user]) // eslint-disable-line
+
+  useEffect(() => {
+    if (!canManage) return
+    let active = true
+    setAvailabilityLoading(true)
+    api.get<SeedlingAvailability[]>('/seedlings/availability', {
+      params: form.restoration_site_id ? { restoration_site_id: form.restoration_site_id } : undefined,
+    })
+      .then(({ data }) => { if (active) setSeedlingAvailability(Array.isArray(data) ? data : []) })
+      .catch(() => {})
+      .finally(() => { if (active) setAvailabilityLoading(false) })
+    return () => { active = false }
+  }, [canManage, form.restoration_site_id])
 
   function toggleAttendance(eventId: number) {
     const confirmed = attendance.has(eventId)
@@ -1198,15 +1214,16 @@ function EventsPageInner() {
 
               {/* Status filter pills */}
               <div className="flex gap-1.5">
-                {(['', 'pending', 'approved', 'rejected'] as const).map(s => (
+                {(['', 'pending', 'approved', 'rejected', 'cancelled'] as const).map(s => (
                   <button key={s}
                     onClick={() => { setReqStatusFilter(s); setReqPage(1) }}
                     className={cn(
                       'px-3 py-1.5 rounded-full text-xs font-semibold border transition-all',
                       reqStatusFilter === s
-                        ? s === 'pending'  ? 'bg-amber-500 text-white border-amber-500'
-                          : s === 'approved' ? 'bg-green-600 text-white border-green-600'
-                          : s === 'rejected' ? 'bg-red-500 text-white border-red-500'
+                        ? s === 'pending'   ? 'bg-amber-500 text-white border-amber-500'
+                          : s === 'approved'  ? 'bg-green-600 text-white border-green-600'
+                          : s === 'rejected'  ? 'bg-red-500 text-white border-red-500'
+                          : s === 'cancelled' ? 'bg-gray-600 text-white border-gray-600'
                           : 'bg-primary-600 text-white border-primary-600'
                         : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
                     )}>
@@ -2010,25 +2027,54 @@ function EventsPageInner() {
                 })()}
               </div>
 
-              {/* 3. Target Mangrove Species — multi-select checkboxes */}
+              {/* 3. Target Mangrove Species — inventory-constrained multi-select */}
               <div>
-                <label className="label">Target Mangrove Species *</label>
-                <div className="max-h-44 overflow-y-auto rounded-xl border border-gray-200 p-1.5 space-y-0.5">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="label mb-0">Target Mangrove Species *</label>
+                  {availabilityLoading && (
+                    <span className="text-[11px] text-gray-400">Checking inventory…</span>
+                  )}
+                </div>
+                <div className="max-h-48 overflow-y-auto rounded-xl border border-gray-200 p-1.5 space-y-0.5">
                   {speciesOptions.length === 0 ? (
                     <p className="px-2 py-1.5 text-sm text-gray-400">Loading species…</p>
                   ) : speciesOptions.map(sp => {
                     const checked = form.target_species.includes(sp.scientific_name)
+                    const norm = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
+                    const spNames = new Set([sp.scientific_name, sp.local_name, ...(sp.local_name?.split(/[\/,;|]+/) ?? [])].filter(Boolean).map(x => norm(String(x))))
+                    const stock = seedlingAvailability.length > 0
+                      ? seedlingAvailability
+                          .filter(entry =>
+                            entry.mangrove_species_ids?.includes(sp.id)
+                            || [entry.species_name, ...(entry.species_name.split(/[\/,;|]+/))].some(n => spNames.has(norm(n)))
+                          )
+                          .reduce((sum, entry) => sum + Math.max(0, Number(form.restoration_site_id ? entry.eligible_remaining : entry.total_remaining) || 0), 0)
+                      : null
+                    const outOfStock = stock !== null && stock < 1
+                    const disabled = outOfStock && !checked && !editingEvent
                     return (
                       <label key={sp.id}
-                        className={cn('flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-sm',
-                          checked ? 'bg-primary-50 text-primary-800' : 'hover:bg-gray-50 text-gray-700')}>
-                        <input type="checkbox" checked={checked}
-                          onChange={() => toggleTargetSpecies(sp.scientific_name)}
-                          className="rounded text-primary-600 w-4 h-4 shrink-0" />
-                        <span className="min-w-0 truncate">
-                          <span className="italic">{sp.scientific_name}</span>
-                          {sp.local_name && <span className="text-gray-400 not-italic"> — {sp.local_name}</span>}
+                        className={cn('flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-sm',
+                          disabled
+                            ? 'bg-gray-50 text-gray-400 cursor-not-allowed opacity-65'
+                            : checked
+                              ? 'bg-primary-50 text-primary-800 cursor-pointer'
+                              : 'hover:bg-gray-50 text-gray-700 cursor-pointer')}>
+                        <span className="flex items-center gap-2 min-w-0">
+                          <input type="checkbox" checked={checked} disabled={disabled}
+                            onChange={() => toggleTargetSpecies(sp.scientific_name)}
+                            className="rounded text-primary-600 w-4 h-4 shrink-0" />
+                          <span className="min-w-0 truncate">
+                            <span className="italic">{sp.scientific_name}</span>
+                            {sp.local_name && <span className="text-gray-400 not-italic"> — {sp.local_name}</span>}
+                          </span>
                         </span>
+                        {stock !== null && (
+                          <span className={cn('shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full',
+                            stock > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600')}>
+                            {stock > 0 ? `${stock.toLocaleString()} left` : 'Out of stock'}
+                          </span>
+                        )}
                       </label>
                     )
                   })}
@@ -2068,6 +2114,7 @@ function EventsPageInner() {
                     <label className="label">Date &amp; Time *</label>
                     <input className="input" type="datetime-local"
                       value={form.scheduled_at} onChange={e => setForm(f => ({ ...f, scheduled_at: e.target.value }))} />
+                    <EventScheduleConditionHint dateStr={form.scheduled_at} />
                   </div>
                   <div>
                     <label className="label">Max Number of Volunteers *</label>
@@ -2402,10 +2449,39 @@ function EventsPageInner() {
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex justify-end">
+            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex flex-wrap items-center justify-end gap-2">
+              {canConfirm && (
+                <button
+                  type="button"
+                  onClick={() => toggleAttendance(detailEvent.id)}
+                  disabled={attendanceBusy === detailEvent.id}
+                  className={cn(
+                    'min-h-10 px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors',
+                    attendance.has(detailEvent.id)
+                      ? 'bg-green-50 text-green-700 border border-green-200 hover:bg-green-100'
+                      : 'btn-primary'
+                  )}
+                >
+                  {attendanceBusy === detailEvent.id
+                    ? <Loader2 className="w-4 h-4 animate-spin" />
+                    : <CheckCircle2 className="w-4 h-4" />}
+                  {attendance.has(detailEvent.id) ? 'Confirmed · Undo' : 'Confirm Attendance'}
+                </button>
+              )}
+              {canRegister && !registered.has(detailEvent.id) && !pendingReg.has(detailEvent.id) && (detailEvent.remaining_capacity ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleRegister(detailEvent)}
+                  disabled={registering === detailEvent.id}
+                  className="btn-primary min-h-10 px-5 justify-center"
+                >
+                  {registering === detailEvent.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserCheck className="w-4 h-4" />}
+                  Register to Join
+                </button>
+              )}
               <button
                 onClick={() => { setDetailEvent(null); setHighlightedRegId(null) }}
-                className="btn-primary min-h-10 px-6 justify-center"
+                className={canConfirm || canRegister ? 'btn-secondary min-h-10 px-5 justify-center' : 'btn-primary min-h-10 px-6 justify-center'}
               >
                 Close
               </button>

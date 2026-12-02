@@ -137,25 +137,36 @@ export default function ReportDetailPage() {
           <div className="lg:col-span-8 space-y-6">
             {reportPhotoUrls.length > 0 && (
               <div className="card p-0 overflow-hidden">
-                <div className={cn('grid gap-1 bg-gray-900/90', reportPhotoUrls.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
-                  {reportPhotoUrls.map((url, index) => (
-                    <button
-                      key={url}
-                      type="button"
-                      onClick={() => setLightboxUrl(url)}
-                      className="relative min-h-48 max-h-[32rem] bg-gray-900 flex items-center justify-center cursor-zoom-in group"
-                      title="Click to view full size"
-                    >
-                      <img
-                        src={url}
-                        alt={`${report.title} photo ${index + 1}`}
-                        className="max-h-[32rem] w-auto max-w-full object-contain"
-                      />
-                      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 text-[11px] font-medium text-white bg-black/50 backdrop-blur-sm px-2 py-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Maximize2 className="w-3 h-3" /> View full size
-                      </span>
-                    </button>
-                  ))}
+                <div className={cn(
+                  'grid gap-1.5 p-1.5 bg-gray-900/90',
+                  reportPhotoUrls.length === 1
+                    ? 'grid-cols-1'
+                    : reportPhotoUrls.length === 2
+                      ? 'grid-cols-2'
+                      : 'grid-cols-2 sm:grid-cols-3'
+                )}>
+                  {reportPhotoUrls.map((url, index) => {
+                    const spanOdd = reportPhotoUrls.length === 3 && index === 0 ? 'col-span-2 sm:col-span-1' : ''
+                    const heightCls = reportPhotoUrls.length === 1 ? 'h-64 sm:h-72' : 'h-40 sm:h-44'
+                    return (
+                      <button
+                        key={url}
+                        type="button"
+                        onClick={() => setLightboxUrl(url)}
+                        className={cn('relative w-full bg-gray-900 flex items-center justify-center cursor-zoom-in group overflow-hidden rounded-lg', heightCls, spanOdd)}
+                        title="Click to view full size"
+                      >
+                        <img
+                          src={url}
+                          alt={`${report.title} photo ${index + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 text-[11px] font-medium text-white bg-black/50 backdrop-blur-sm px-2 py-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Maximize2 className="w-3 h-3" /> View
+                        </span>
+                      </button>
+                    )
+                  })}
                 </div>
                 {canEditPhoto && (
                   <div className="px-4 py-2.5 border-t border-gray-100 flex justify-end">
