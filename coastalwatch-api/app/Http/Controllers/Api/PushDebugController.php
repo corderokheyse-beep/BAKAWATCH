@@ -100,6 +100,33 @@ class PushDebugController extends Controller
             }
         }
 
+        // Try sending a real FCM message if OAuth succeeded
+        if (isset($result['oauth_http_status']) && $result['oauth_http_status'] === 200) {
+            $accessToken = trim(explode(' — ', $result['oauth_attempt'])[0] === 'SUCCESS' ? '' : '');
+            // Re-run a live FCM send test using the token we just got
+            try {
+                $jwt2 = '';
+                $b64 = fn($d) => rtrim(strtr(base64_encode($d), '+/', '-_'), '=');
+                $now2 = time();
+                $h2 = $b64(json_encode(['alg'=>'RS256','typ'=>'JWT']));
+                $c2 = $b64(json_encode(['iss'=>$email,'scope'=>'https://www.googleapis.com/auth/firebase.messaging','aud'=>$tokenUri,'iat'=>$now2,'exp'=>$now2+3600]));
+                $s2 = '';
+                openssl_sign("{$h2}.{$c2}", $s2, $key, OPENSSL_ALGO_SHA256);
+                $jwt2 = "{$h2}.{$c2}.".$b64($s2);
+                $tr = \Illuminate\Support\Facades\Http::timeout(10)->asForm()->post($tokenUri, ['grant_type'=>'urn:ietf:params:oauth:grant-type:jwt-bearer','assertion'=>$jwt2]);
+                $at = $tr->json('access_token');
+                if ($at) {
+                    $fcmUrl = "https://fcm.googleapis.com/v1/projects/bakawatch-9b315/messages:send";
+                    $fcmToken = $request->user()->fcm_token;
+                    $fr = \Illuminate\Support\Facades\Http::withHeaders(['Authorization'=>"Bearer {$at}",'Content-Type'=>'application/json'])->post($fcmUrl, ['message'=>['token'=>$fcmToken,'notification'=>['title'=>'Debug Test','body'=>'FCM debug test'],'data'=>['type'=>'debug']]]);
+                    $result['fcm_send_status'] = $fr->status();
+                    $result['fcm_send_body'] = $fr->body();
+                }
+            } catch (\Exception $e) {
+                $result['fcm_send_error'] = $e->getMessage();
+            }
+        }
+
         return response()->json($result);
     }
 }

@@ -30,7 +30,7 @@ class FcmService
      */
     private function getAccessToken(): ?string
     {
-        return Cache::remember('fcm_oauth_token_v4', 3000, function () {
+        return Cache::remember('fcm_oauth_token_v5', 3000, function () {
             $credJson = env('FIREBASE_CREDENTIALS_JSON', '');
             $credPath = env('FIREBASE_CREDENTIALS', '');
 
@@ -187,7 +187,7 @@ class FcmService
                 return true;
             }
 
-            Log::warning('[FCM] Send failed: ' . $response->body());
+            Log::warning('[FCM] Send failed (' . $response->status() . '): ' . $response->body());
             return false;
         } catch (\Exception $e) {
             Log::error('[FCM] Exception: ' . $e->getMessage());
