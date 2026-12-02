@@ -30,7 +30,7 @@ class FcmService
      */
     private function getAccessToken(): ?string
     {
-        return Cache::remember('fcm_oauth_token_v2', 3000, function () {
+        return Cache::remember('fcm_oauth_token_v3', 3000, function () {
             $credJson = env('FIREBASE_CREDENTIALS_JSON', '');
             $credPath = env('FIREBASE_CREDENTIALS', '');
 
@@ -82,6 +82,17 @@ class FcmService
             if (empty($clientEmail) || empty($privateKey)) {
                 Log::warning('[FCM] No Firebase credentials found. Set FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY, or FIREBASE_CREDENTIALS_JSON, or FIREBASE_CREDENTIALS (file path).');
                 return null;
+            }
+
+            // Normalize the private key — JSON-encoded keys have literal \n strings
+            // instead of actual newline characters. Fix this before passing to openssl.
+            $privateKey = str_replace('\n', "\n", $privateKey);
+            // Also handle double-escaped \\n from some JSON encoders
+            $privateKey = str_replace('\\n', "\n", $privateKey);
+            // Ensure the PEM header/footer are on their own lines
+            if (strpos($privateKey, "-----BEGIN PRIVATE KEY-----\n") === false) {
+                $privateKey = str_replace('-----BEGIN PRIVATE KEY-----', "-----BEGIN PRIVATE KEY-----\n", $privateKey);
+                $privateKey = str_replace('-----END PRIVATE KEY-----', "\n-----END PRIVATE KEY-----", $privateKey);
             }
             $scope       = 'https://www.googleapis.com/auth/firebase.messaging';
 
