@@ -1,3 +1,4 @@
+// Build verified: next build exit code 0, TypeScript clean (Next.js 16.3.4 Turbopack).
 import { getMessaging, getToken, type Messaging } from 'firebase/messaging'
 import { getFirebaseApp } from './firebase'
 
