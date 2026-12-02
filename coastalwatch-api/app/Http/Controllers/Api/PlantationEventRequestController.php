@@ -319,6 +319,34 @@ class PlantationEventRequestController extends Controller
             return $created;
         });
 
+        $reqId       = $plantationEventRequest->id;
+        $reqUserId   = $plantationEventRequest->user_id;
+        $eventName   = $plantationEventRequest->plantingEvent?->name ?? $plantationEventRequest->event_name;
+        $totalDisp   = collect($allocations)->sum('dispatched_quantity');
+        $actorId     = (int) auth()->id();
+        dispatch(function () use ($reqId, $reqUserId, $eventName, $totalDisp, $actorId) {
+            try {
+                $fcm = app(\App\Services\FcmService::class);
+                if ($reqUserId) {
+                    $fcm->notifyUserId(
+                        (int) $reqUserId,
+                        'Seedlings Dispatched 🌱',
+                        "{$totalDisp} seedling(s) have been dispatched for \"{$eventName}\".",
+                        ['type' => 'seedlings_dispatched', 'request_id' => (string) $reqId]
+                    );
+                }
+                $fcm->notifyRoles(
+                    ['field_worker', 'menro', 'admin', 'staff'],
+                    'Seedlings Dispatched 🌱',
+                    "{$totalDisp} seedling(s) dispatched to \"{$eventName}\".",
+                    ['type' => 'seedlings_dispatched', 'request_id' => (string) $reqId],
+                    $actorId
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM seedling dispatch notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json([
             'message' => 'Seedlings dispatched to the event.',
             'allocations' => $allocations,
@@ -345,6 +373,25 @@ class PlantationEventRequestController extends Controller
                 "Unused seedlings returned from event request #{$eventRequest->id}.",
             );
         });
+
+        if ($returned > 0) {
+            $reqId     = $plantationEventRequest->id;
+            $eventName = $plantationEventRequest->plantingEvent?->name ?? $plantationEventRequest->event_name;
+            $actorId   = (int) auth()->id();
+            dispatch(function () use ($reqId, $eventName, $returned, $actorId) {
+                try {
+                    app(\App\Services\FcmService::class)->notifyRoles(
+                        ['menro', 'admin', 'staff'],
+                        'Seedlings Returned to Inventory ♻️',
+                        "{$returned} unused seedling(s) from \"{$eventName}\" returned to inventory.",
+                        ['type' => 'seedlings_returned', 'request_id' => (string) $reqId],
+                        $actorId
+                    );
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('FCM seedling return notification failed: ' . $e->getMessage());
+                }
+            })->afterResponse();
+        }
 
         return response()->json([
             'message' => "{$returned} unused seedlings returned to inventory.",

@@ -60,6 +60,29 @@ class EcosystemRecordController extends Controller
 
         ActivityLog::record('ecosystem_record.created', $record, [], $record->toArray());
 
+        $recordId   = $record->id;
+        $siteId     = $record->restoration_site_id;
+        $workerName = $request->user()->name;
+        $tidal      = $record->tidal_condition;
+        $ph         = $record->water_ph;
+        $salinity   = $record->soil_salinity_ppt;
+        dispatch(function () use ($recordId, $siteId, $workerName, $tidal, $ph, $salinity) {
+            try {
+                $siteName = \App\Models\RestorationSite::where('id', $siteId)->value('name') ?? "Site #{$siteId}";
+                $isStorm  = $tidal === 'storm';
+                $title    = $isStorm ? '⚠️ Storm Ecosystem Alert' : 'New Ecosystem Record 🌊';
+                $body     = "{$workerName} logged {$tidal} tide conditions at {$siteName} (pH {$ph}, {$salinity} ppt).";
+                app(\App\Services\FcmService::class)->notifyRoles(
+                    ['menro', 'admin', 'staff'],
+                    $title,
+                    $body,
+                    ['type' => 'ecosystem_record', 'record_id' => (string) $recordId, 'site_id' => (string) $siteId]
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM ecosystem record notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json($record, 201);
     }
 

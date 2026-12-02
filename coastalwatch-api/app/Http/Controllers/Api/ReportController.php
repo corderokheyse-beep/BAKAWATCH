@@ -348,8 +348,16 @@ class ReportController extends Controller
 
         // Notify the report owner of the status change
         $report->user->notify(new ReportStatusNotification($report));
-        // Push notification via FCM
-        $this->fcm->notifyReportStatus($report);
+        // Push notification via FCM — after HTTP response
+        $fcm = $this->fcm;
+        $reportCopy = $report->loadMissing('user:id,fcm_token');
+        dispatch(function () use ($fcm, $reportCopy) {
+            try {
+                $fcm->notifyReportStatus($reportCopy);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM report status notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
 
         ActivityLog::record('report.reviewed', $report, $old, ['status' => $newStatus, 'action_taken' => $report->admin_notes]);
 
@@ -569,6 +577,37 @@ class ReportController extends Controller
             'verification_status'    => $validated['verification_status'],
             'human_verified_species' => $verifiedSpecies,
         ]);
+
+        // Notify report owner via FCM — after HTTP response
+        if ($report->user_id && $report->user_id !== auth()->id()) {
+            $ownerId = $report->user_id;
+            $reportId = $report->id;
+            $reportTitle = $report->title;
+            $vStatus = $validated['verification_status'];
+            $vSpecies = $verifiedSpecies;
+            dispatch(function () use ($ownerId, $reportId, $reportTitle, $vStatus, $vSpecies) {
+                try {
+                    $title = match ($vStatus) {
+                        'confirmed' => 'Species Confirmed ✅',
+                        'corrected' => 'Species Updated 🌿',
+                        default     => 'Species Classification Reviewed',
+                    };
+                    $body = match ($vStatus) {
+                        'confirmed' => "Your report \"{$reportTitle}\" species was confirmed as {$vSpecies}.",
+                        'corrected' => "Your report \"{$reportTitle}\" species was updated to {$vSpecies}.",
+                        default     => "The AI species guess on your report \"{$reportTitle}\" was marked for manual review.",
+                    };
+                    app(\App\Services\FcmService::class)->notifyUserId(
+                        $ownerId,
+                        $title,
+                        $body,
+                        ['type' => 'species_verified', 'report_id' => (string) $reportId, 'status' => $vStatus]
+                    );
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('FCM species verification notification failed: ' . $e->getMessage());
+                }
+            })->afterResponse();
+        }
 
         return response()->json([
             'message' => 'Species classification verification saved.',

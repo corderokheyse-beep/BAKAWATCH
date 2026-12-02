@@ -246,3 +246,27 @@ test('push test does not retry OAuth on THIRD_PARTY_AUTH_ERROR and explains VAPI
 
     Http::assertSentCount(2);
 });
+
+test('MangroveMLService retries once on transient 502 and succeeds', function () {
+    config(['services.ml.url' => 'https://bakawatch-ml-xgwt.onrender.com']);
+
+    Http::fake([
+        'bakawatch-ml-xgwt.onrender.com/' => Http::response(['status' => 'ok'], 200),
+        'bakawatch-ml-xgwt.onrender.com/predict' => Http::sequence()
+            ->push('Bad Gateway', 502)
+            ->push([
+                'species'            => 'Sonneratia alba',
+                'predicted_species'  => 'Sonneratia alba',
+                'confidence'         => 91.5,
+                'needs_verification' => false,
+                'all_predictions'    => [],
+            ], 200),
+    ]);
+
+    $img = \Illuminate\Http\UploadedFile::fake()->image('mangrove.jpg');
+    $result = app(\App\Services\MangroveMLService::class)->analyze($img, 30);
+
+    expect($result)->toBeArray()
+        ->and($result['species'])->toBe('Sonneratia alba')
+        ->and($result['confidence'])->toBe(91.5);
+});

@@ -63,6 +63,21 @@ class RestorationProjectController extends Controller
 
         ActivityLog::record('project.created', $project);
 
+        $projectId   = $project->id;
+        $projectName = $project->name;
+        dispatch(function () use ($projectId, $projectName) {
+            try {
+                app(\App\Services\FcmService::class)->notifyRoles(
+                    ['field_worker', 'volunteer', 'user'],
+                    'New Restoration Project 🌱',
+                    "\"{$projectName}\" is now open — join as a volunteer!",
+                    ['type' => 'project_created', 'project_id' => (string) $projectId]
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM project created notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json([
             'message' => 'Project created.',
             'project' => $project->load('creator:id,name'),
@@ -98,6 +113,34 @@ class RestorationProjectController extends Controller
         $restorationProject->update($validated);
         ActivityLog::record('project.updated', $restorationProject);
 
+        $projectId   = $restorationProject->id;
+        $projectName = $restorationProject->name;
+        $projStatus  = $restorationProject->status;
+        dispatch(function () use ($projectId, $projectName, $projStatus) {
+            try {
+                $volunteerIds = ProjectVolunteer::where('project_id', $projectId)->pluck('user_id')->all();
+                if (! empty($volunteerIds)) {
+                    $tokens = \App\Models\User::whereIn('id', $volunteerIds)
+                        ->where('is_active', true)
+                        ->whereNotNull('fcm_token')
+                        ->pluck('fcm_token')
+                        ->unique()
+                        ->values()
+                        ->toArray();
+                    if (! empty($tokens)) {
+                        app(\App\Services\FcmService::class)->sendToMultiple(
+                            $tokens,
+                            'Project Updated 🌿',
+                            "Restoration project \"{$projectName}\" status is now {$projStatus}.",
+                            ['type' => 'project_updated', 'project_id' => (string) $projectId]
+                        );
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM project updated notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json(['message' => 'Project updated.', 'project' => $restorationProject]);
     }
 
@@ -128,6 +171,34 @@ class RestorationProjectController extends Controller
             $restorationProject->update(['progress_percent' => $progress]);
         }
 
+        $projectId   = $restorationProject->id;
+        $projectName = $restorationProject->name;
+        $updateTitle = $update->title;
+        dispatch(function () use ($projectId, $projectName, $updateTitle) {
+            try {
+                $volunteerIds = ProjectVolunteer::where('project_id', $projectId)->pluck('user_id')->all();
+                if (! empty($volunteerIds)) {
+                    $tokens = \App\Models\User::whereIn('id', $volunteerIds)
+                        ->where('is_active', true)
+                        ->whereNotNull('fcm_token')
+                        ->pluck('fcm_token')
+                        ->unique()
+                        ->values()
+                        ->toArray();
+                    if (! empty($tokens)) {
+                        app(\App\Services\FcmService::class)->sendToMultiple(
+                            $tokens,
+                            "Project Update: {$projectName}",
+                            $updateTitle,
+                            ['type' => 'project_progress', 'project_id' => (string) $projectId]
+                        );
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM project progress notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json(['message' => 'Update posted.', 'update' => $update->load('author:id,name')], 201);
     }
 
@@ -149,6 +220,22 @@ class RestorationProjectController extends Controller
         ]);
 
         ActivityLog::record('project.volunteer_joined', $restorationProject);
+
+        $projectId   = $restorationProject->id;
+        $projectName = $restorationProject->name;
+        $volName     = $request->user()->name;
+        dispatch(function () use ($projectId, $projectName, $volName) {
+            try {
+                app(\App\Services\FcmService::class)->notifyRoles(
+                    ['menro', 'admin', 'staff'],
+                    'New Project Volunteer 🤝',
+                    "{$volName} joined restoration project \"{$projectName}\".",
+                    ['type' => 'project_volunteer_joined', 'project_id' => (string) $projectId]
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM project volunteer notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
 
         return response()->json(['message' => 'Joined as volunteer.'], 201);
     }

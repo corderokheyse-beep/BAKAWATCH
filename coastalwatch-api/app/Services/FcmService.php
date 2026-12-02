@@ -439,23 +439,61 @@ class FcmService
     }
 
     /**
+     * Send a push notification to all active users matching the given roles.
+     *
+     * @param  string[]  $roles
+     */
+    public function notifyRoles(
+        array $roles,
+        string $title,
+        string $body,
+        array $data = [],
+        ?int $excludeUserId = null
+    ): void {
+        $tokens = \App\Models\User::whereIn('role', $roles)
+            ->where('is_active', true)
+            ->when($excludeUserId !== null, fn ($q) => $q->where('id', '!=', $excludeUserId))
+            ->whereNotNull('fcm_token')
+            ->pluck('fcm_token')
+            ->unique()
+            ->values()
+            ->toArray();
+
+        if (! empty($tokens)) {
+            $this->sendToMultiple($tokens, $title, $body, $data);
+        }
+    }
+
+    /**
+     * Send a push notification to a single user by ID (if active and registered).
+     */
+    public function notifyUserId(?int $userId, string $title, string $body, array $data = []): void
+    {
+        if (! $userId) {
+            return;
+        }
+
+        $token = \App\Models\User::where('id', $userId)
+            ->where('is_active', true)
+            ->whereNotNull('fcm_token')
+            ->value('fcm_token');
+
+        if ($token) {
+            $this->sendToDevice($token, $title, $body, $data);
+        }
+    }
+
+    /**
      * Notify all admins (and optionally a specific user) of a new report.
      */
     public function notifyNewReport(\App\Models\Report $report): void
     {
-        $tokens = \App\Models\User::whereIn('role', ['admin', 'staff', 'menro'])
-            ->whereNotNull('fcm_token')
-            ->pluck('fcm_token')
-            ->toArray();
-
-        if (! empty($tokens)) {
-            $this->sendToMultiple(
-                $tokens,
-                'New Threat Report',
-                "📍 {$report->title} — {$report->location_name}",
-                ['type' => 'new_report', 'report_id' => (string) $report->id]
-            );
-        }
+        $this->notifyRoles(
+            ['admin', 'staff', 'menro'],
+            'New Threat Report',
+            "📍 {$report->title} — {$report->location_name}",
+            ['type' => 'new_report', 'report_id' => (string) $report->id]
+        );
     }
 
     /**
@@ -469,18 +507,20 @@ class FcmService
         }
 
         $statusLabels = [
+            'pending'       => 'Pending Review ⏳',
+            'under_review'  => 'Under Review 🔍',
             'approved'      => 'Approved ✅',
             'rejected'      => 'Rejected ❌',
             'investigating' => 'Under Investigation 🔍',
             'resolved'      => 'Resolved ✅',
         ];
 
-        $label = $statusLabels[$report->status] ?? ucfirst($report->status);
+        $label = $statusLabels[$report->status] ?? ucfirst(str_replace('_', ' ', $report->status));
 
         $this->sendToDevice(
             $token,
             "Report {$label}",
-            "Your report \"{$report->title}\" has been {$report->status}.",
+            "Your report \"{$report->title}\" is now {$report->status}.",
             ['type' => 'report_status', 'report_id' => (string) $report->id, 'status' => $report->status]
         );
     }

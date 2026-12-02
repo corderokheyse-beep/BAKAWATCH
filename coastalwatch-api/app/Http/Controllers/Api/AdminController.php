@@ -438,6 +438,30 @@ class AdminController extends Controller
 
         ActivityLog::record('admin.user_updated', $user, $old, $validated);
 
+        if ($roleChanged || (array_key_exists('is_active', $validated) && $validated['is_active'] !== $old['is_active'])) {
+            $targetUserId = $user->id;
+            $newRole      = $user->role;
+            $isActive     = (bool) $user->is_active;
+            dispatch(function () use ($targetUserId, $roleChanged, $newRole, $isActive) {
+                try {
+                    if ($isActive) {
+                        $title = $roleChanged ? 'Account Role Updated' : 'Account Reactivated ✅';
+                        $body  = $roleChanged
+                            ? "Your BAKAWATCH role has been updated to " . ucfirst(str_replace('_', ' ', $newRole)) . '.'
+                            : 'Your BAKAWATCH account is now active.';
+                        app(\App\Services\FcmService::class)->notifyUserId(
+                            $targetUserId,
+                            $title,
+                            $body,
+                            ['type' => 'account_updated', 'role' => $newRole]
+                        );
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('FCM user update notification failed: ' . $e->getMessage());
+                }
+            })->afterResponse();
+        }
+
         return response()->json(['message' => 'User updated.', 'user' => $user]);
     }
 

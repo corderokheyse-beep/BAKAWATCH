@@ -12,7 +12,8 @@ class MangroveMLService
 
     public function __construct()
     {
-        $this->baseUrl = rtrim(config('services.ml.url', 'http://127.0.0.1:8001'), '/');
+        $configured = trim((string) config('services.ml.url', ''));
+        $this->baseUrl = rtrim($configured !== '' ? $configured : 'https://bakawatch-ml-xgwt.onrender.com', '/');
     }
 
     /**
@@ -27,30 +28,43 @@ class MangroveMLService
      */
     public function analyze(UploadedFile $image, int $timeoutSeconds = 90): ?array
     {
-        try {
-            // Wake up the ML service first if it might be cold (Render free tier spins down)
-            Http::connectTimeout(5)->timeout(5)->get("{$this->baseUrl}/")->successful();
-        } catch (\Exception) {
-            // Ignore wake-up failure — proceed with main request
-        }
+        $this->wakeUpIfCold($timeoutSeconds);
 
-        try {
-            $response = Http::connectTimeout(30)->timeout($timeoutSeconds)
-                ->attach('file', file_get_contents($image->getRealPath()), $image->getClientOriginalName())
-                ->post("{$this->baseUrl}/predict");
+        $bytes = file_get_contents($image->getRealPath());
+        $name  = $image->getClientOriginalName() ?: 'photo.jpg';
+        $maxAttempts = $timeoutSeconds >= 30 ? 2 : 1;
 
-            if ($response->successful()) {
-                // Return the full ML response — includes species, local_name, family,
-                // description, confidence, condition, and all_predictions
-                return $response->json();
+        for ($attempt = 0; $attempt < $maxAttempts; $attempt++) {
+            try {
+                $response = Http::connectTimeout(min(30, $timeoutSeconds))
+                    ->timeout($timeoutSeconds)
+                    ->attach('file', $bytes, $name)
+                    ->post("{$this->baseUrl}/predict");
+
+                if ($response->successful()) {
+                    // Return the full ML response — includes species, local_name, family,
+                    // description, confidence, condition, and all_predictions
+                    return $response->json();
+                }
+
+                Log::warning('MangroveMLService: non-200 response', [
+                    'status'  => $response->status(),
+                    'attempt' => $attempt + 1,
+                    'body'    => $response->body(),
+                ]);
+
+                if ($attempt + 1 < $maxAttempts && in_array($response->status(), [502, 503, 504], true)) {
+                    sleep(1);
+                    continue;
+                }
+                break;
+            } catch (\Exception $e) {
+                Log::warning('MangroveMLService: request failed — ' . $e->getMessage());
+                if ($attempt + 1 < $maxAttempts) {
+                    sleep(1);
+                    continue;
+                }
             }
-
-            Log::warning('MangroveMLService: non-200 response', [
-                'status' => $response->status(),
-                'body'   => $response->body(),
-            ]);
-        } catch (\Exception $e) {
-            Log::warning('MangroveMLService: request failed — ' . $e->getMessage());
         }
 
         return null;
@@ -72,41 +86,53 @@ class MangroveMLService
             return $this->analyze($images[0], $timeoutSeconds);
         }
 
-        // Wake up ML service before the heavier multi-image request
-        try {
-            Http::connectTimeout(5)->timeout(5)->get("{$this->baseUrl}/")->successful();
-        } catch (\Exception) {}
+        $this->wakeUpIfCold($timeoutSeconds);
 
-        try {
-            $request = Http::connectTimeout(5)->timeout($timeoutSeconds);
-            foreach (array_slice($images, 0, 5) as $idx => $image) {
-                $request = $request->attach(
-                    'files',
-                    file_get_contents($image->getRealPath()),
-                    $image->getClientOriginalName() ?: "photo_{$idx}.jpg"
-                );
+        $maxAttempts = $timeoutSeconds >= 30 ? 2 : 1;
+        for ($attempt = 0; $attempt < $maxAttempts; $attempt++) {
+            try {
+                $request = Http::connectTimeout(min(30, $timeoutSeconds))->timeout($timeoutSeconds);
+                foreach (array_slice($images, 0, 5) as $idx => $image) {
+                    $request = $request->attach(
+                        'files',
+                        file_get_contents($image->getRealPath()),
+                        $image->getClientOriginalName() ?: "photo_{$idx}.jpg"
+                    );
+                }
+
+                $response = $request->post("{$this->baseUrl}/predict-multi");
+                if ($response->successful()) {
+                    return $response->json();
+                }
+
+                Log::warning('MangroveMLService: /predict-multi non-200 response', [
+                    'status'  => $response->status(),
+                    'attempt' => $attempt + 1,
+                ]);
+
+                // Only fall back to /predict if /predict-multi doesn't exist on the ML service.
+                if (in_array($response->status(), [404, 405, 501], true)) {
+                    return $this->analyze($images[0], $timeoutSeconds);
+                }
+
+                if ($attempt + 1 < $maxAttempts && in_array($response->status(), [502, 503, 504], true)) {
+                    sleep(1);
+                    continue;
+                }
+
+                return null;
+            } catch (\Exception $e) {
+                Log::warning('MangroveMLService: /predict-multi failed — ' . $e->getMessage());
+                if ($attempt + 1 < $maxAttempts) {
+                    sleep(1);
+                    continue;
+                }
+
+                return null;
             }
-
-            $response = $request->post("{$this->baseUrl}/predict-multi");
-            if ($response->successful()) {
-                return $response->json();
-            }
-
-            Log::warning('MangroveMLService: /predict-multi non-200 response', [
-                'status' => $response->status(),
-            ]);
-
-            // Only fall back to /predict if /predict-multi doesn't exist on the ML service.
-            if (in_array($response->status(), [404, 405, 501], true)) {
-                return $this->analyze($images[0], $timeoutSeconds);
-            }
-
-            return null;
-        } catch (\Exception $e) {
-            Log::warning('MangroveMLService: /predict-multi failed — ' . $e->getMessage());
-
-            return null;
         }
+
+        return null;
     }
 
     /**
@@ -118,6 +144,18 @@ class MangroveMLService
             return Http::timeout(3)->get("{$this->baseUrl}/")->successful();
         } catch (\Exception) {
             return false;
+        }
+    }
+
+    private function wakeUpIfCold(int $timeoutSeconds): void
+    {
+        if ($timeoutSeconds < 30) {
+            return;
+        }
+        try {
+            Http::connectTimeout(5)->timeout(5)->get("{$this->baseUrl}/")->successful();
+        } catch (\Exception) {
+            // Ignore wake-up failure — proceed with main request
         }
     }
 }

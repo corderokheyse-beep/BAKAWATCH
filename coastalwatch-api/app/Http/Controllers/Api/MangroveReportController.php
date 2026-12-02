@@ -75,6 +75,24 @@ class MangroveReportController extends Controller
         $data['generated_at']     = now()->toIso8601String();
         $data['report_ref']       = $this->reportRef($reportType, $generated->id);
 
+        $actorId    = $user->id;
+        $actorName  = $user->name;
+        $reportRef  = $data['report_ref'];
+        $generatedId = $generated->id;
+        dispatch(function () use ($actorId, $actorName, $reportRef, $reportType, $generatedId) {
+            try {
+                app(\App\Services\FcmService::class)->notifyRoles(
+                    ['admin', 'menro', 'staff', 'denr', 'evaluator'],
+                    'Official Report Generated 📄',
+                    "{$actorName} generated {$reportType} report ({$reportRef}).",
+                    ['type' => 'official_report_generated', 'generated_report_id' => (string) $generatedId],
+                    $actorId
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM generated report notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json([
             'report'    => $data,
             'generated' => $generated,

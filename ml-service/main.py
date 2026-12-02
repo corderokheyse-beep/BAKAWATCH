@@ -12,15 +12,31 @@ Endpoints:
     POST /predict    — classify a mangrove image
 """
 
+import gc
+import io
+import json
+import os
+
+# Reduce TensorFlow CPU thread-pool & oneDNN scratchpad memory so the service
+# stays well within Render's 512 MB free-tier container RAM limit.
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "1")
+os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
+
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List
 import tensorflow as tf
 import numpy as np
 from PIL import Image, ImageOps
-import io
-import os
-import json
+
+try:
+    tf.config.threading.set_intra_op_parallelism_threads(1)
+    tf.config.threading.set_inter_op_parallelism_threads(1)
+except Exception:
+    pass
 
 app = FastAPI(
     title="CoastalWatch Mangrove Classifier",
@@ -51,13 +67,15 @@ for _path in MODEL_CANDIDATES:
     if not os.path.exists(_path):
         continue
     try:
-        model = tf.keras.models.load_model(_path)
+        # Load inference-only (compile=False) to skip Adam optimizer state (~150+ MB RAM saved).
+        model = tf.keras.models.load_model(_path, compile=False)
         print(f"✅ Model loaded from {_path}")
         break
     except Exception as e:
         print(f"⚠ Failed to load {_path}: {e}")
 if model is None:
     print("❌ No loadable model found. Run train_model.py.")
+gc.collect()
 
 # ── Detect the model's expected input size automatically ────────────────────────
 # This keeps the service working across model versions without code changes:
@@ -329,7 +347,18 @@ SPECIES_INFO = {
 # returns an "Uncertain" result so a weak guess is never shown as an answer.
 CONFIDENCE_THRESHOLD = 65.0
 
-# ── Image preprocessing & Test-Time Augmentation (TTA) ─────────────────────────
+# ── Image preprocessing & lightweight low-RAM inference ─────────────────────────
+MAX_DECODE_DIM = 900
+
+
+def _open_oriented_rgb(image_bytes: bytes) -> Image.Image:
+    """Decode image, apply EXIF rotation, and downscale huge camera shots early."""
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
+    if max(img.size) > MAX_DECODE_DIM:
+        img.thumbnail((MAX_DECODE_DIM, MAX_DECODE_DIM), Image.Resampling.BILINEAR)
+    return img
+
+
 def _to_model_tensor(img: Image.Image) -> np.ndarray:
     arr = np.array(img, dtype=np.float32)
     if not MODEL_NORMALIZES:
@@ -339,43 +368,53 @@ def _to_model_tensor(img: Image.Image) -> np.ndarray:
 
 def preprocess_image(image_bytes: bytes) -> np.ndarray:
     """Resize a single EXIF-corrected view to the model's expected input size."""
-    img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
+    img = _open_oriented_rgb(image_bytes)
     img = ImageOps.fit(img, (INPUT_SIZE[1], INPUT_SIZE[0]), method=Image.LANCZOS)
     return np.expand_dims(_to_model_tensor(img), axis=0)
 
 
-def preprocess_tta(image_bytes: bytes) -> np.ndarray:
-    """Build 5 complementary EXIF-corrected views for accurate TTA inference:
-      1) Aspect-preserving center crop
-      2) Aspect-preserving padded full view (keeps tree/root proportions)
-      3) Horizontal flip of center crop
-      4) Tighter 80% center crop (isolates leaf/trunk detail from background)
-      5) Full-frame resize
-    """
-    img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
+def _build_tta_views(image_bytes: bytes, max_views: int = 2) -> list[tuple[np.ndarray, float]]:
+    """Build 1 or 2 EXIF-corrected views run sequentially at batch=1 to stay under 512 MB RAM."""
+    img = _open_oriented_rgb(image_bytes)
     target = (INPUT_SIZE[1], INPUT_SIZE[0])  # PIL expects (W, H)
-    w, h = img.size
 
     v_fit = ImageOps.fit(img, target, method=Image.LANCZOS)
+    if max_views <= 1:
+        return [(np.expand_dims(_to_model_tensor(v_fit), axis=0), 1.0)]
+
     v_pad = ImageOps.pad(img, target, method=Image.LANCZOS, color=(128, 128, 128))
-    v_flip = v_fit.transpose(Image.FLIP_LEFT_RIGHT)
-
-    cw, ch = max(32, int(w * 0.80)), max(32, int(h * 0.80))
-    left, top = (w - cw) // 2, (h - ch) // 2
-    v_zoom = img.crop((left, top, left + cw, top + ch)).resize(target, Image.LANCZOS)
-    v_full = img.resize(target, Image.LANCZOS)
-
-    return np.stack([_to_model_tensor(v) for v in (v_fit, v_pad, v_flip, v_zoom, v_full)], axis=0)
+    return [
+        (np.expand_dims(_to_model_tensor(v_fit), axis=0), 0.60),
+        (np.expand_dims(_to_model_tensor(v_pad), axis=0), 0.40),
+    ]
 
 
-def _predict_probs(image_bytes: bytes) -> np.ndarray:
-    """Run TTA batch inference and return averaged class probabilities."""
-    batch = preprocess_tta(image_bytes)
-    view_probs = model.predict(batch, verbose=0)  # shape: (5, num_classes)
-    # Weight center/padded views slightly higher than stretched full-frame
-    weights = np.array([0.25, 0.25, 0.20, 0.20, 0.10], dtype=np.float32)[:, None]
-    avg = np.sum(view_probs * weights, axis=0)
+@tf.function(reduce_retracing=True)
+def _infer_single(batch_tensor: tf.Tensor) -> tf.Tensor:
+    return model(batch_tensor, training=False)
+
+
+# Pre-warm the batch=1 graph once at boot so the first user request never spikes/stalls.
+if model is not None:
+    try:
+        _dummy = tf.zeros((1, INPUT_SIZE[0], INPUT_SIZE[1], 3), dtype=tf.float32)
+        _ = _infer_single(_dummy).numpy()
+        del _dummy
+        gc.collect()
+        print("🔥 Model warmed up for batch=1 inference.")
+    except Exception as _warm_err:
+        print(f"⚠ Model warmup skipped: {_warm_err}")
+
+
+def _predict_probs(image_bytes: bytes, num_views: int = 2) -> np.ndarray:
+    """Run low-RAM batch=1 inference across up to 2 views and return averaged probabilities."""
+    views = _build_tta_views(image_bytes, max_views=num_views)
+    avg = None
+    for tensor_np, weight in views:
+        probs = _infer_single(tf.convert_to_tensor(tensor_np, dtype=tf.float32)).numpy()[0]
+        avg = probs * weight if avg is None else avg + probs * weight
     total = float(np.sum(avg))
+    gc.collect()
     return avg / total if total > 0 else avg
 
 
@@ -434,7 +473,7 @@ def health_check():
 @app.post("/predict")
 async def predict(file: UploadFile = File(...)):
     """
-    Classify a mangrove image by species using 5-view Test-Time Augmentation.
+    Classify a mangrove image by species using low-RAM batch=1 inference.
     """
     if model is None:
         raise HTTPException(status_code=503, detail="Model not loaded. Run train_model.py first.")
@@ -442,8 +481,9 @@ async def predict(file: UploadFile = File(...)):
     image_bytes = await file.read()
 
     try:
-        probs = _predict_probs(image_bytes)
-    except Exception:
+        probs = _predict_probs(image_bytes, num_views=2)
+    except Exception as e:
+        print(f"⚠ /predict failed: {e}")
         raise HTTPException(status_code=400, detail="Invalid or unreadable image file.")
 
     return _format_prediction(probs)
@@ -453,22 +493,24 @@ async def predict(file: UploadFile = File(...)):
 async def predict_multi(files: List[UploadFile] = File(...)):
     """
     Classify a mangrove observation from multiple uploaded photos (e.g., whole tree
-    plus leaf/bark close-ups). Combines TTA predictions weighted by per-photo
-    confidence so clear diagnostic angles outweigh ambiguous background shots.
+    plus leaf/bark close-ups). Combines predictions weighted by per-photo confidence.
     """
     if model is None:
         raise HTTPException(status_code=503, detail="Model not loaded. Run train_model.py first.")
     if not files:
         raise HTTPException(status_code=400, detail="At least one image file is required.")
 
+    selected = files[:5]
+    views_per_photo = 2 if len(selected) == 1 else 1
     per_image_probs = []
-    for f in files[:5]:
+    for f in selected:
         image_bytes = await f.read()
         if not image_bytes:
             continue
         try:
-            per_image_probs.append(_predict_probs(image_bytes))
-        except Exception:
+            per_image_probs.append(_predict_probs(image_bytes, num_views=views_per_photo))
+        except Exception as e:
+            print(f"⚠ /predict-multi photo skipped: {e}")
             continue
 
     if not per_image_probs:

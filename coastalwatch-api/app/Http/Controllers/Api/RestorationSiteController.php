@@ -189,6 +189,24 @@ class RestorationSiteController extends Controller
 
         ActivityLog::record('site.created', $site, [], $site->toArray());
 
+        if (! empty($site->assigned_to)) {
+            $workerId = (int) $site->assigned_to;
+            $siteId   = $site->id;
+            $siteName = $site->name;
+            dispatch(function () use ($workerId, $siteId, $siteName) {
+                try {
+                    app(\App\Services\FcmService::class)->notifyUserId(
+                        $workerId,
+                        'New Site Assignment 📍',
+                        "You have been assigned to monitor restoration site \"{$siteName}\".",
+                        ['type' => 'site_assigned', 'site_id' => (string) $siteId]
+                    );
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('FCM site assignment notification failed: ' . $e->getMessage());
+                }
+            })->afterResponse();
+        }
+
         return response()->json($site->load('speciesList:id,scientific_name,local_name'), 201);
     }
 
@@ -306,6 +324,25 @@ class RestorationSiteController extends Controller
         }
 
         ActivityLog::record('site.updated', $restorationSite, $old, $validated);
+
+        $newAssignee = $restorationSite->assigned_to;
+        if (! empty($newAssignee) && (int) $newAssignee !== (int) ($old['assigned_to'] ?? 0)) {
+            $workerId = (int) $newAssignee;
+            $siteId   = $restorationSite->id;
+            $siteName = $restorationSite->name;
+            dispatch(function () use ($workerId, $siteId, $siteName) {
+                try {
+                    app(\App\Services\FcmService::class)->notifyUserId(
+                        $workerId,
+                        'Site Assignment Updated 📍',
+                        "You have been assigned to monitor restoration site \"{$siteName}\".",
+                        ['type' => 'site_assigned', 'site_id' => (string) $siteId]
+                    );
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('FCM site reassignment notification failed: ' . $e->getMessage());
+                }
+            })->afterResponse();
+        }
 
         return response()->json($restorationSite->fresh()->load('speciesList:id,scientific_name,local_name'));
     }
