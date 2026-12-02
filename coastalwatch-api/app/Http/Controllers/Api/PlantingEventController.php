@@ -437,6 +437,7 @@ class PlantingEventController extends Controller
                 'public_ids' => $publicIds->filter()->unique()->values()->all(),
                 'returned_quantity' => $returnedQuantity,
                 'notified_users' => $recipients->count(),
+                'recipient_user_ids' => $recipientIds->values()->all(),
             ];
         });
 
@@ -461,12 +462,14 @@ class PlantingEventController extends Controller
         }
 
         // FCM push for deletion — after HTTP response
+        // Note: recipient IDs are captured before $event->delete() (cascade removes event_registrations),
+        // so we pass them in via use rather than re-querying the now-empty registrations table.
         $eventId = $plantingEvent->id;
         $eventName = $plantingEvent->name;
-        dispatch(function () use ($eventId, $eventName, $result) {
+        $recipientUserIds = $result['recipient_user_ids'];
+        dispatch(function () use ($eventId, $eventName, $recipientUserIds) {
             try {
-                // Collect FCM tokens from the notified users
-                $tokens = \App\Models\User::whereIn('id', \App\Models\EventRegistration::where('planting_event_id', $eventId)->whereNotNull('user_id')->pluck('user_id'))
+                $tokens = \App\Models\User::whereIn('id', $recipientUserIds)
                     ->whereNotNull('fcm_token')
                     ->pluck('fcm_token')
                     ->toArray();
