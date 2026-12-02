@@ -546,6 +546,7 @@ export interface MonitoringReference {
 export interface PublicBantayContact {
   name: string
   barangay?: string | null
+  assigned_sites?: string[]
   phone?: string | null
 }
 

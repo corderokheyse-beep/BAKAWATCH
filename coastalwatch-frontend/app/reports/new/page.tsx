@@ -11,10 +11,11 @@ import toast from 'react-hot-toast'
 import nextDynamic from 'next/dynamic'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import api from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
-import { Upload, X, Leaf, HelpCircle, Loader2, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, Search, MapPin } from 'lucide-react'
+import { Upload, X, Leaf, HelpCircle, Loader2, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, Search, MapPin, Sparkles, Camera } from 'lucide-react'
 import PhotoCapture from '@/components/ui/PhotoCapture'
 
 const LocationPicker = nextDynamic(() => import('@/components/map/LocationPicker'), {
@@ -298,18 +299,25 @@ export default function NewReportPage() {
 
   return (
     <SidebarLayout>
-      <div className="page-container">
-        <h1 className="page-title mb-1">Submit a Report</h1>
-        <p className="page-subtitle mb-5">
-          Report mangrove observations in the field. Upload a photo and the system will
-          automatically analyze the mangrove species.
-        </p>
+      <div className="page-container space-y-5">
+        <PageHeroBanner
+          badge="THREAT & FIELD REPORT"
+          badgeIcon={AlertTriangle}
+          watermarkIcon={AlertTriangle}
+          title="Submit a Report"
+          subtitle="Report mangrove threats, damage, or observations in the field. Upload a photo for automatic AI species detection."
+          pills={[
+            { icon: Sparkles, label: 'AI Species Detection' },
+            { icon: MapPin, label: 'GPS Auto-Tagging' },
+            { icon: Camera, label: 'Live Camera & Upload' },
+          ]}
+        />
 
         <form onSubmit={handleSubmit(onSubmit)}>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
 
-          {/* === Left column: details + location =============================== */}
-          <div className="space-y-6">
+          {/* === Left column: details + submit ================================ */}
+          <div className="space-y-5">
 
           {/* -- Report Details -------------------------------------------------- */}
           <div className="card space-y-4">
@@ -398,17 +406,20 @@ export default function NewReportPage() {
             </div>
           </div>
 
-          {/* -- Location (left column) ----------------------------------------- */}
-          <div className="card space-y-3">
-            <h2 className="font-semibold text-gray-800">Location *</h2>
-            <LocationPicker latitude={lat} longitude={lng}
-              onChange={(la, lo) => { setLat(la); setLng(lo) }} />
+          {/* -- Actions (left column, directly below details) ------------------- */}
+          <div className="card flex items-center gap-3">
+            <button type="button" onClick={() => router.back()} className="btn-secondary flex-1">
+              Cancel
+            </button>
+            <button type="submit" disabled={isSubmitting} className="btn-primary flex-1">
+              {isSubmitting ? 'Submitting…' : 'Submit Report'}
+            </button>
           </div>
 
           </div>{/* === end left column === */}
 
-          {/* === Right column: photo + AI species detection =================== */}
-          <div className="space-y-6">
+          {/* === Right column: photo + AI species detection + location ========= */}
+          <div className="space-y-5">
 
           {/* -- Photo + AI Species Detection ------------------------------------ */}
           <div className="card space-y-4">
@@ -651,20 +662,15 @@ export default function NewReportPage() {
 
           </div>
 
+          {/* -- Location (right column, balanced below photo) ------------------- */}
+          <div className="card space-y-3">
+            <h2 className="font-semibold text-gray-800">Location *</h2>
+            <LocationPicker latitude={lat} longitude={lng}
+              onChange={(la, lo) => { setLat(la); setLng(lo) }} />
+          </div>
+
           </div>{/* === end right column === */}
           </div>{/* === end grid === */}
-
-          {/* -- Sticky actions -------------------------------------------------- */}
-          <div className="sticky bottom-0 mt-6 py-3 bg-gradient-to-t from-white via-white to-transparent">
-            <div className="flex gap-3 max-w-md ml-auto">
-              <button type="button" onClick={() => router.back()} className="btn-secondary flex-1">
-                Cancel
-              </button>
-              <button type="submit" disabled={isSubmitting} className="btn-primary flex-1">
-                {isSubmitting ? 'Submitting…' : 'Submit Report'}
-              </button>
-            </div>
-          </div>
         </form>
       </div>
     </SidebarLayout>

@@ -8,9 +8,10 @@ import { fetchSites } from '@/lib/mangrove-api'
 import { useAuth } from '@/lib/auth-context'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import PlantationForm from '@/components/forms/PlantationForm'
 import type { RestorationSite } from '@/lib/types'
-import { ShieldAlert } from 'lucide-react'
+import { ShieldAlert, TreePine, MapPin, Leaf } from 'lucide-react'
 
 // Only field workers and MENRO officers can submit plantation records â€” admin is view-only
 const ALLOWED_ROLES = ['field_worker', 'menro', 'staff'] as const
@@ -71,18 +72,29 @@ export default function NewPlantationPage() {
 
   return (
     <SidebarLayout>
-      <div className="page-container">
-        <div className="flex items-center justify-between mb-5">
-          <div>
-            <h1 className="page-title">New Plantation Record</h1>
-            <p className="page-subtitle">Log a mangrove planting with GPS, species, and source.</p>
-          </div>
-          <button onClick={() => router.push('/plantation')} className="btn-secondary text-sm">
-            Cancel
-          </button>
-        </div>
+      <div className="page-container space-y-5">
+        <PageHeroBanner
+          badge="PLANTATION RECORDING"
+          badgeIcon={TreePine}
+          watermarkIcon={TreePine}
+          title="New Plantation Record"
+          subtitle="Log a mangrove planting cohort with GPS coordinates, species, and seedling source."
+          pills={[
+            { icon: MapPin, label: `${sites.length} active site${sites.length !== 1 ? 's' : ''}` },
+            { icon: Leaf, label: 'Species & Source' },
+          ]}
+          actions={(
+            <button
+              type="button"
+              onClick={() => router.push('/plantation')}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/25"
+            >
+              Cancel
+            </button>
+          )}
+        />
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           {/* Form — spans two of three columns on desktop */}
           <div className="lg:col-span-2 card">
             <PlantationForm

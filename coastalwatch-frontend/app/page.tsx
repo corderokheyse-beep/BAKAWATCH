@@ -738,10 +738,10 @@ export default function HomePage() {
                 <h3 className="text-lg font-bold text-gray-900 mb-1">Bantay Bakawan</h3>
                 <p className="text-xs text-gray-500">Coastal Barangay Mangrove Watch Personnel</p>
               </div>
-              <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+              <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
                 {(stats?.bantay_bakawans && stats.bantay_bakawans.length > 0
                   ? stats.bantay_bakawans
-                  : [{ name: 'Marlon Catipon', barangay: 'Brgy. Agsalin', phone: '099787554332' }]
+                  : [{ name: 'Marlon Catipon', barangay: 'Brgy. Agsalin', assigned_sites: ['Brgy. Agsalin Mangrove Planting Site'], phone: '0997 875 5433' }]
                 ).map((person, idx) => (
                   <div
                     key={`${person.name}-${idx}`}
@@ -750,7 +750,11 @@ export default function HomePage() {
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-gray-900 truncate">{person.name}</p>
                       <p className="text-xs text-primary-700 font-medium truncate">
-                        {person.barangay ? `${person.barangay} Bantay Bakawan` : 'Bantay Bakawan'}
+                        {person.assigned_sites && person.assigned_sites.length > 0
+                          ? person.assigned_sites.join(', ')
+                          : person.barangay
+                            ? `${person.barangay} Bantay Bakawan`
+                            : 'Bantay Bakawan'}
                       </p>
                     </div>
                     {person.phone ? (
@@ -761,7 +765,7 @@ export default function HomePage() {
                         <Phone className="w-3.5 h-3.5" /> {person.phone}
                       </a>
                     ) : (
-                      <span className="text-[11px] text-gray-400 shrink-0">Via MENRO</span>
+                      <span className="text-[11px] text-gray-400 shrink-0">0998 302 4938</span>
                     )}
                   </div>
                 ))}

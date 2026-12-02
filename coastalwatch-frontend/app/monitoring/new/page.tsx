@@ -8,9 +8,10 @@ import { fetchMyPlantationRecords } from '@/lib/mangrove-api'
 import { useAuth } from '@/lib/auth-context'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import MonitoringForm from '@/components/forms/MonitoringForm'
 import type { PlantationRecord } from '@/lib/types'
-import { ShieldAlert } from 'lucide-react'
+import { ShieldAlert, Activity, TreePine, Camera, MapPin } from 'lucide-react'
 
 // Only field workers and MENRO officers can submit monitoring records â€” admin is view-only
 const ALLOWED_ROLES = ['field_worker', 'menro', 'staff'] as const
@@ -81,18 +82,40 @@ export default function NewMonitoringPage() {
 
   return (
     <SidebarLayout>
-      <div className="page-container">
-        <div className="flex items-center justify-between mb-5">
-          <div>
-            <h1 className="page-title">New Monitoring Record</h1>
-            <p className="page-subtitle">Submit a survival check-in for a planted cohort.</p>
-          </div>
-          <button onClick={() => router.push('/field/dashboard')} className="btn-secondary text-sm">
-            Cancel
-          </button>
-        </div>
+      <div className="page-container space-y-5">
+        <PageHeroBanner
+          badge="GROWTH MONITORING"
+          badgeIcon={Activity}
+          watermarkIcon={Activity}
+          title="New Monitoring Record"
+          subtitle="Submit a survival and growth check-in for a planted mangrove cohort."
+          pills={[
+            { icon: TreePine, label: `${records.length} available cohort${records.length !== 1 ? 's' : ''}` },
+            { icon: MapPin, label: 'GPS Auto-Capture' },
+            { icon: Camera, label: 'Photo Proof' },
+          ]}
+          actions={(
+            <>
+              <button
+                type="button"
+                onClick={() => router.push('/plantation')}
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50"
+              >
+                <TreePine className="w-4 h-4" />
+                Plantation Records
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/field/dashboard')}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/25"
+              >
+                Cancel
+              </button>
+            </>
+          )}
+        />
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           <div className="lg:col-span-2 card">
             <MonitoringForm
               plantationRecords={records}

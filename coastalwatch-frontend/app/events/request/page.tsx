@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import SidebarLayout from '@/components/layout/SidebarLayout'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import api from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
@@ -327,26 +328,28 @@ export default function EventRequestPage() {
 
   return (
     <SidebarLayout title="Request Plantation Event" subtitle="Submit a request to organize a planting activity">
-      <div className="page-container max-w-2xl">
+      <div className="page-container max-w-4xl space-y-5">
 
-        {/* Header */}
-        <div className="mb-6">
-          <Link href="/events" className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-primary-600 transition-colors mb-3">
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to Events
-          </Link>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-500 to-forest-700 flex items-center justify-center shrink-0">
-              <TreePine className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="page-title">{editingId ? 'Edit Planting Event Request' : 'Request a Plantation Event'}</h1>
-              <p className="page-subtitle">
-                Organizations and groups can request to conduct a mangrove planting activity in Gloria, Oriental Mindoro.
-                The MENRO Admin will review and respond to your request.
-              </p>
-            </div>
-          </div>
-        </div>
+        <PageHeroBanner
+          badge="COMMUNITY EVENT REQUEST"
+          badgeIcon={TreePine}
+          watermarkIcon={Calendar}
+          title={editingId ? 'Edit Planting Event Request' : 'Request a Plantation Event'}
+          subtitle="Organizations and groups can request to conduct a mangrove planting activity in Gloria, Oriental Mindoro."
+          pills={[
+            { icon: TreePine, label: `${sites.length} active sites` },
+            { icon: Calendar, label: 'Weather & Tide Check' },
+          ]}
+          actions={(
+            <Link
+              href="/events"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/25"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back to Events
+            </Link>
+          )}
+        />
 
         <div className="mb-6 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-white p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">

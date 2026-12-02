@@ -23,7 +23,7 @@ class PublicStatsController extends Controller
      */
     public function index(): JsonResponse
     {
-        $stats = Cache::remember('public_stats', 300, function () {
+        $stats = Cache::remember('public_stats_v2', 300, function () {
             $sites = RestorationSite::count();
 
             // Species monitored across Gloria restoration sites (confirmed field count).
@@ -55,34 +55,45 @@ class PublicStatsController extends Controller
             $activeSites    = RestorationSite::where('status', 'active')->count();
             $supportEmail   = Setting::where('key', 'support_email')->value('value') ?: 'menro.gloria@bakawatch.ph';
 
-            $siteByWorker = RestorationSite::whereNotNull('assigned_to')
+            $sitesByWorker = RestorationSite::whereNotNull('assigned_to')
                 ->get(['assigned_to', 'barangay', 'name'])
-                ->keyBy('assigned_to');
+                ->groupBy('assigned_to');
+
+            $knownContacts = [
+                'marlon catipon'    => ['site' => 'Brgy. Agsalin Mangrove Planting Site',       'barangay' => 'Brgy. Agsalin',      'phone' => '099787554332'],
+                'gerardo s. gado'   => ['site' => 'Brgy. Sta. Theresa Mangrove Protected Area', 'barangay' => 'Brgy. Sta. Theresa', 'phone' => '0998 302 4938'],
+                'marlon f. lacerna' => ['site' => 'Brgy. Balete Mangrove Protected Area',       'barangay' => 'Brgy. Balete',       'phone' => '0998 302 4939'],
+            ];
 
             $bantayBakawans = User::where('role', 'field_worker')
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'name', 'phone'])
-                ->map(function (User $worker) use ($siteByWorker) {
-                    $site = $siteByWorker->get($worker->id);
-                    $barangay = $site?->barangay ? 'Brgy. ' . $site->barangay : null;
+                ->map(function (User $worker) use ($sitesByWorker, $knownContacts) {
+                    $assigned = $sitesByWorker->get($worker->id, collect());
+                    $siteNames = $assigned->pluck('name')->filter()->values()->all();
+                    $barangays = $assigned->pluck('barangay')->filter()->unique()->map(fn ($b) => 'Brgy. ' . $b)->values()->all();
+                    $fallback = $knownContacts[strtolower(trim($worker->name))] ?? null;
+
                     return [
-                        'name'     => $worker->name,
-                        'barangay' => $barangay,
-                        'phone'    => $worker->phone ?: null,
+                        'name'           => $worker->name,
+                        'barangay'       => ! empty($barangays) ? implode(', ', $barangays) : ($fallback['barangay'] ?? 'Gloria Coastal Sites'),
+                        'assigned_sites' => ! empty($siteNames) ? $siteNames : ($fallback ? [$fallback['site']] : []),
+                        'phone'          => $worker->phone ?: ($fallback['phone'] ?? '0998 302 4938'),
                     ];
                 })
                 ->values()
                 ->all();
 
             $hasMarlon = collect($bantayBakawans)->contains(function (array $entry) {
-                return stripos($entry['name'] ?? '', 'Marlon') !== false;
+                return stripos($entry['name'] ?? '', 'Marlon Catipon') !== false;
             });
             if (! $hasMarlon) {
                 $bantayBakawans[] = [
-                    'name'     => 'Marlon Catipon',
-                    'barangay' => 'Brgy. Agsalin',
-                    'phone'    => '099787554332',
+                    'name'           => 'Marlon Catipon',
+                    'barangay'       => 'Brgy. Agsalin',
+                    'assigned_sites' => ['Brgy. Agsalin Mangrove Planting Site'],
+                    'phone'          => '099787554332',
                 ];
             }
 
