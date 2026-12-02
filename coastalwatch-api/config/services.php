@@ -36,7 +36,7 @@ return [
     ],
 
     'ml' => [
-        'url' => env('ML_SERVICE_URL', 'https://bakawatch-ml-xgwt.onrender.com'),
+        'url' => env('ML_SERVICE_URL', 'https://bakawatch-ml-service.onrender.com'),
         // Model version stamped onto AI classifications for traceability.
         // Matches the ml-service FastAPI app version (MobileNetV2 + iNaturalist).
         'model_version' => env('ML_MODEL_VERSION', 'mobilenetv2-inat-v2.0.0'),
