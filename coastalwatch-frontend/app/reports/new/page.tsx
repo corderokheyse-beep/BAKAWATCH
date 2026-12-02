@@ -71,6 +71,7 @@ export default function NewReportPage() {
   const analysisRequest = useRef(0)
   const [mlResult, setMlResult]     = useState<MLResult | null>(null)
   const [mlLoading, setMlLoading]   = useState(false)
+  const [mlRetrying, setMlRetrying] = useState(false)
   const [mlError, setMlError]       = useState(false)
   const [showAllPredictions, setShowAllPredictions] = useState(false)
   // Manual species selection — the reporter can confirm/override the AI guess.
@@ -113,6 +114,7 @@ export default function NewReportPage() {
     setManualSpecies('')
 
     setMlLoading(true)
+    setMlRetrying(false)
     try {
       const form = new FormData()
       if (files.length === 1) {
@@ -120,10 +122,30 @@ export default function NewReportPage() {
       } else {
         files.slice(0, 5).forEach(f => form.append('images[]', f))
       }
-      const { data } = await api.post('/reports/analyze-image', form, {
+
+      // Helper to call the analyze endpoint
+      const callAnalyze = () => api.post('/reports/analyze-image', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
         timeout: 120000,
       })
+
+      let response
+      try {
+        response = await callAnalyze()
+      } catch (firstErr: any) {
+        // 503 = ML service cold-starting on Render free tier — wait and retry once
+        if (firstErr?.response?.status === 503) {
+          setMlRetrying(true)
+          await new Promise(resolve => setTimeout(resolve, 8000))
+          setMlRetrying(false)
+          if (requestId !== analysisRequest.current) return
+          response = await callAnalyze()
+        } else {
+          throw firstErr
+        }
+      }
+
+      const data = response.data
       const result: MLResult = {
         species:            data.species            ?? 'Unknown',
         predicted_species:  data.predicted_species  ?? data.species ?? 'Unknown',
@@ -362,8 +384,12 @@ export default function NewReportPage() {
               <div className="flex items-center gap-3 p-4 bg-primary-50 rounded-xl border border-primary-200">
                 <Loader2 className="w-5 h-5 text-primary-500 animate-spin shrink-0" />
                 <div>
-                  <p className="text-sm font-semibold text-primary-800">Analyzing species…</p>
-                  <p className="text-xs text-primary-600">Analyzing the image…</p>
+                  <p className="text-sm font-semibold text-primary-800">
+                    {mlRetrying ? 'Waking up analysis service…' : 'Analyzing species…'}
+                  </p>
+                  <p className="text-xs text-primary-600">
+                    {mlRetrying ? 'Service is starting up, please wait…' : 'Analyzing the image…'}
+                  </p>
                 </div>
               </div>
             )}
