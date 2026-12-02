@@ -31,38 +31,58 @@ class FcmService
     private function getAccessToken(): ?string
     {
         return Cache::remember('fcm_oauth_token_v2', 3000, function () {
-            $credPath = env('FIREBASE_CREDENTIALS', '');
             $credJson = env('FIREBASE_CREDENTIALS_JSON', '');
+            $credPath = env('FIREBASE_CREDENTIALS', '');
 
-            // Support two formats:
-            // 1. FIREBASE_CREDENTIALS_JSON = raw JSON string (preferred for cloud deployments)
-            // 2. FIREBASE_CREDENTIALS = absolute path to service-account JSON file (local dev)
-            if (! empty($credJson)) {
-                // Render sometimes double-escapes newlines in env vars — fix that
-                $credJson = stripslashes($credJson);
-                $creds = json_decode($credJson, true);
-                if (! $creds) {
-                    // Try once more with raw value in case stripslashes broke it
-                    $creds = json_decode(env('FIREBASE_CREDENTIALS_JSON', ''), true);
-                }
-                if (! $creds) {
-                    Log::warning('[FCM] FIREBASE_CREDENTIALS_JSON is not valid JSON. json_last_error: ' . json_last_error_msg());
-                    return null;
-                }
-            } elseif (! empty($credPath) && file_exists($credPath)) {
-                $creds = json_decode(file_get_contents($credPath), true);
-                if (! $creds) {
-                    Log::warning('[FCM] FIREBASE_CREDENTIALS file is not valid JSON.');
-                    return null;
-                }
-            } else {
-                Log::warning('[FCM] No Firebase credentials configured. Set FIREBASE_CREDENTIALS_JSON (JSON string) or FIREBASE_CREDENTIALS (file path).');
-                return null;
+            // Support three formats:
+            // 1. FIREBASE_CREDENTIALS_JSON = raw JSON string (cloud deployments)
+            // 2. Individual FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY vars (most reliable for cloud)
+            // 3. FIREBASE_CREDENTIALS = absolute path to JSON file (local dev)
+
+            $clientEmail = null;
+            $privateKey  = null;
+            $tokenUri    = 'https://oauth2.googleapis.com/token';
+
+            // Option 2 — individual env vars (most reliable, no JSON escaping issues)
+            $envEmail = env('FIREBASE_CLIENT_EMAIL', '');
+            $envKey   = env('FIREBASE_PRIVATE_KEY', '');
+            if (! empty($envEmail) && ! empty($envKey)) {
+                $clientEmail = $envEmail;
+                // Render may store \n as literal \\n — convert back
+                $privateKey  = str_replace('\\n', "\n", $envKey);
             }
 
-            $clientEmail = $creds['client_email'] ?? '';
-            $privateKey  = $creds['private_key']  ?? '';
-            $tokenUri    = $creds['token_uri']     ?? 'https://oauth2.googleapis.com/token';
+            // Option 1 — JSON string
+            if (! $clientEmail && ! empty($credJson)) {
+                // Try direct parse first
+                $creds = json_decode($credJson, true);
+                // If that fails, try after stripslashes (Render double-escaping)
+                if (! $creds) {
+                    $creds = json_decode(stripslashes($credJson), true);
+                }
+                if ($creds) {
+                    $clientEmail = $creds['client_email'] ?? '';
+                    $privateKey  = $creds['private_key']  ?? '';
+                    $tokenUri    = $creds['token_uri']     ?? $tokenUri;
+                } else {
+                    Log::warning('[FCM] FIREBASE_CREDENTIALS_JSON is not valid JSON: ' . json_last_error_msg());
+                }
+            }
+
+            // Option 3 — file path
+            if (! $clientEmail && ! empty($credPath) && file_exists($credPath)) {
+                $creds = json_decode(file_get_contents($credPath), true);
+                if ($creds) {
+                    $clientEmail = $creds['client_email'] ?? '';
+                    $privateKey  = $creds['private_key']  ?? '';
+                    $tokenUri    = $creds['token_uri']     ?? $tokenUri;
+                }
+            }
+
+            if (empty($clientEmail) || empty($privateKey)) {
+                Log::warning('[FCM] No Firebase credentials found. Set FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY, or FIREBASE_CREDENTIALS_JSON, or FIREBASE_CREDENTIALS (file path).');
+                return null;
+            }
             $scope       = 'https://www.googleapis.com/auth/firebase.messaging';
 
             if (empty($clientEmail) || empty($privateKey)) {
