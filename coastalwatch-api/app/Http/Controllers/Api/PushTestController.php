@@ -18,20 +18,7 @@ class PushTestController extends Controller
 
         $fcm    = app(FcmService::class);
 
-        // Diagnose credential availability before sending
-        $credJson = env('FIREBASE_CREDENTIALS_JSON', '');
-        $credPath = env('FIREBASE_CREDENTIALS', '');
-        if (empty($credJson) && (empty($credPath) || ! file_exists($credPath))) {
-            return response()->json(['message' => 'Firebase credentials not configured. Set FIREBASE_CREDENTIALS_JSON on the server.'], 500);
-        }
-        if (! empty($credJson)) {
-            $parsed = json_decode($credJson, true);
-            if (! $parsed) {
-                return response()->json(['message' => 'FIREBASE_CREDENTIALS_JSON is set but is not valid JSON. Check for escaped quotes or line breaks.'], 500);
-            }
-        }
-
-        $result = $fcm->sendToDevice($token, 'BAKAWATCH Test', 'Push notification is working! 🌿', ['type' => 'test']);
+        $result = $fcm->sendToDevice($token, 'BAKAWATCH Test 🌿', 'Push notification is working!', ['type' => 'test']);
 
         if ($result) {
             return response()->json(['message' => 'Test push sent successfully.']);
