@@ -20,7 +20,7 @@ class User extends Authenticatable
     }
 
     protected $fillable = [
-        'name', 'email', 'firebase_uid', 'password', 'role', 'phone', 'organization', 'is_active', 'fcm_token', 'last_active_at',
+        'name', 'email', 'firebase_uid', 'password', 'role', 'phone', 'address', 'organization', 'is_active', 'fcm_token', 'last_active_at',
     ];
 
     protected $attributes = [

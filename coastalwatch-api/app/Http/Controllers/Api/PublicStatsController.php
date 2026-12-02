@@ -68,7 +68,7 @@ class PublicStatsController extends Controller
             $bantayBakawans = User::where('role', 'field_worker')
                 ->where('is_active', true)
                 ->orderBy('name')
-                ->get(['id', 'name', 'phone'])
+                ->get(['id', 'name', 'phone', 'address'])
                 ->map(function (User $worker) use ($sitesByWorker, $knownContacts) {
                     $assigned = $sitesByWorker->get($worker->id, collect());
                     $siteNames = $assigned->pluck('name')->filter()->values()->all();
@@ -77,7 +77,8 @@ class PublicStatsController extends Controller
 
                     return [
                         'name'           => $worker->name,
-                        'barangay'       => ! empty($barangays) ? implode(', ', $barangays) : ($fallback['barangay'] ?? 'Gloria Coastal Sites'),
+                        'barangay'       => ! empty($barangays) ? implode(', ', $barangays) : ($worker->address ?: ($fallback['barangay'] ?? 'Gloria Coastal Sites')),
+                        'address'        => $worker->address,
                         'assigned_sites' => ! empty($siteNames) ? $siteNames : ($fallback ? [$fallback['site']] : []),
                         'phone'          => $worker->phone ?: ($fallback['phone'] ?? '0998 302 4938'),
                     ];

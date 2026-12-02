@@ -6,6 +6,7 @@ export interface User {
   email: string
   role: Role
   phone?: string
+  address?: string
   organization?: string
   is_active: boolean
   email_verified_at?: string
@@ -548,6 +549,7 @@ export interface MonitoringReference {
 export interface PublicBantayContact {
   name: string
   barangay?: string | null
+  address?: string | null
   assigned_sites?: string[]
   phone?: string | null
 }

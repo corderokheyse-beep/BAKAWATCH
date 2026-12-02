@@ -10,6 +10,7 @@ use App\Services\FirebaseTokenVerifier;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Support\Str;
@@ -258,6 +259,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name'             => 'sometimes|string|max:255',
             'phone'            => 'nullable|string|max:20',
+            'address'          => 'nullable|string|max:255',
             'organization'     => 'nullable|string|max:255',
             'current_password' => 'required_with:password|string',
             'password'         => ['nullable', 'confirmed', self::passwordRule()],
@@ -279,6 +281,7 @@ class AuthController extends Controller
 
         unset($validated['current_password']);
         $user->update($validated);
+        Cache::forget('public_stats_v2');
         ActivityLog::record('user.profile_updated', $user);
 
         return response()->json(['message' => 'Profile updated.', 'user' => $user]);

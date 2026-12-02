@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\AnalyticsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -437,6 +438,7 @@ class AdminController extends Controller
             // (Deactivate/Reactivate) still works with just `is_active`.
             'name'         => 'sometimes|string|max:255',
             'phone'        => 'sometimes|nullable|string|max:20',
+            'address'      => 'sometimes|nullable|string|max:255',
             'organization' => 'sometimes|nullable|string|max:255',
             'is_active'    => 'sometimes|boolean',
             'role'         => 'sometimes|in:admin,staff,menro,field_worker,volunteer,user',
@@ -456,6 +458,7 @@ class AdminController extends Controller
         }
 
         $user->update($validated);
+        Cache::forget('public_stats_v2');
 
         // Privilege-affecting change → revoke the user's existing access tokens
         // so stale permissions cannot be used after a role change or deactivation.

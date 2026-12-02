@@ -9,7 +9,7 @@ import { getNavLinks, roleLabel } from '@/lib/nav-links'
 import NotificationBell from '@/components/layout/NotificationBell'
 import AnnouncementBanner from '@/components/ui/AnnouncementBanner'
 import BakawatchLogo from '@/components/ui/BakawatchLogo'
-import { LogOut, Menu, Shield, ChevronRight, X } from 'lucide-react'
+import { LogOut, Menu, Shield, ChevronRight, X, Settings } from 'lucide-react'
 
 interface SidebarLayoutProps {
   children: React.ReactNode
@@ -55,7 +55,7 @@ const ROUTE_HEADERS: Array<{ prefix: string; title: string; subtitle: string }> 
   { prefix: '/articles',           title: 'Tips & Guides',            subtitle: 'Mangrove restoration & field guides' },
   { prefix: '/announcements',      title: 'Announcements',            subtitle: 'Official advisories & updates' },
   { prefix: '/projects',           title: 'Restoration Projects',     subtitle: 'Ongoing mangrove restoration initiatives' },
-  { prefix: '/profile',            title: 'My Profile',               subtitle: 'Account details & preferences' },
+  { prefix: '/profile',            title: 'Profile & Settings',       subtitle: 'Personal details, contact number & password' },
 ]
 
 function resolveHeaderMeta(pathname: string, title?: string, subtitle?: string) {
@@ -221,7 +221,11 @@ function SidebarContent({
       <div className="px-3 py-4 border-t border-white/10">
         {user ? (
           <>
-            <div className="flex items-center gap-3 px-2 mb-3">
+            <Link
+              href="/profile"
+              onClick={onClose}
+              className="flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-white/10 transition-colors mb-2"
+            >
               <div className="w-8 h-8 rounded-xl bg-white/20 text-white flex items-center justify-center text-xs font-bold shrink-0">
                 {user.name?.[0]?.toUpperCase() ?? '?'}
               </div>
@@ -229,7 +233,15 @@ function SidebarContent({
                 <p className="text-xs font-semibold text-white truncate">{user.name}</p>
                 <p className="text-[10px] text-white/50 truncate">{roleLabel[user.role ?? ''] ?? user.role}</p>
               </div>
-            </div>
+            </Link>
+            <Link
+              href="/profile"
+              onClick={onClose}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-white/80 hover:text-white hover:bg-white/10 transition-all duration-150 mb-1"
+            >
+              <Settings className="w-4 h-4" />
+              <span>Profile &amp; Settings</span>
+            </Link>
             <button
               onClick={onLogout}
               className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-white/70 hover:text-white hover:bg-white/10 transition-all duration-150"
