@@ -10,6 +10,7 @@ import SidebarLayout from '@/components/layout/SidebarLayout'
 import StatCard from '@/components/ui/StatCard'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { useAuth } from '@/lib/auth-context'
 import { fetchSites, fetchAllEvents, fetchSpecies, fetchEventRequests } from '@/lib/mangrove-api'
 import api from '@/lib/api'
@@ -114,7 +115,7 @@ export default function StaffDashboardPage() {
       router.push(`/map?reportId=${report.id}&lat=${lat}&lng=${lng}`)
     } else {
       router.push('/map')
-      toast('No GPS location for this report — opening map', { icon: '📍' })
+      toast('No GPS location for this report — opening map')
     }
   }
 
@@ -153,32 +154,32 @@ export default function StaffDashboardPage() {
       title={`Welcome, ${user?.name?.split(' ')[0]}`}
       subtitle="Staff — Field Operations Support"
     >
-      <div className="page-container space-y-8">
+      <div className="page-container space-y-5">
 
-        {/* ── Header ──────────────────────────────────────────────────────── */}
-        <div className="animate-slide-up flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-1">
-              {format(new Date(), 'EEEE, MMMM d, yyyy')}
-            </p>
-            <h1 className="text-2xl font-bold text-gray-900">
-              Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'},{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-primary-600">
-                {user?.name?.split(' ')[0]}
-              </span>
-            </h1>
-          </div>
-          <div className="flex gap-2 shrink-0">
-            <Link href="/plantation/new" className="btn-primary text-sm group">
-              <Plus className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
-              New Plantation
-            </Link>
-            <Link href="/events" className="btn-secondary text-sm group">
-              <CalendarDays className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
-              Events
-            </Link>
-          </div>
-        </div>
+        <PageHeroBanner
+          badge="STAFF OPERATIONS"
+          badgeIcon={ClipboardList}
+          watermarkIcon={Sprout}
+          title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, ${user?.name?.split(' ')[0] ?? 'Staff'}`}
+          subtitle={`${format(new Date(), 'EEEE, MMMM d, yyyy')} · Support field planting, seedling inventory, and community reports.`}
+          pills={[
+            { icon: MapPin, label: `${activeSites} active sites` },
+            { icon: CalendarDays, label: `${totalEvents} planting events` },
+            { icon: AlertTriangle, label: `${totalReports} reports` },
+          ]}
+          actions={
+            <>
+              <Link href="/plantation/new" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+                <Plus className="w-4 h-4" />
+                New Plantation
+              </Link>
+              <Link href="/events" className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/25">
+                <CalendarDays className="w-4 h-4" />
+                Events
+              </Link>
+            </>
+          }
+        />
 
         {/* ── Role banner ─────────────────────────────────────────────────── */}
         <div className="reveal relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 via-primary-50 to-teal-50 p-5">

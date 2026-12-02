@@ -8,6 +8,7 @@ import Link from 'next/link'
 import nextDynamic from 'next/dynamic'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import RestorationAnalyticsSection, { type RestorationAnalyticsData } from '@/components/dashboard/RestorationAnalyticsSection'
 import api from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
@@ -15,7 +16,7 @@ import { cn, timeAgo } from '@/lib/utils'
 import {
   Users, CalendarDays, AlertTriangle, Activity as ActivityIcon,
   Database, ChevronLeft, ChevronRight, CheckCircle, XCircle, Clock,
-  RefreshCw, ArrowUpRight,
+  RefreshCw, ArrowUpRight, Shield,
 } from 'lucide-react'
 
 // Chart components register chart.js themselves — load them client-side only.
@@ -145,25 +146,30 @@ export default function AdminDashboardPage() {
       title="Dashboard"
       subtitle="Super Admin overview"
     >
-      <div className="page-container space-y-6">
+      <div className="page-container space-y-5">
 
-        {/* Greeting + Refresh */}
-        <div className="flex items-start justify-between gap-4 flex-wrap animate-fade-in">
-          <div>
-            <p className="text-[11px] font-bold text-primary-600 uppercase tracking-widest">{todayLabel}</p>
-            <h2 className="text-2xl font-bold text-gray-900 mt-1">
-              {greeting}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}<span className="text-primary-500">.</span>
-            </h2>
-            <p className="text-sm text-gray-500 mt-0.5">Here&apos;s the latest overview of your platform.</p>
-          </div>
-          <button
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold border border-gray-200 text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors">
-            <RefreshCw className={cn('w-4 h-4', refreshing && 'animate-spin')} />
-            Refresh data
-          </button>
-        </div>
+        <PageHeroBanner
+          badge="SUPER ADMIN OVERVIEW"
+          badgeIcon={Shield}
+          watermarkIcon={Shield}
+          title={`${greeting}${user?.name ? `, ${user.name.split(' ')[0]}` : ''}`}
+          subtitle={`${todayLabel} · Platform-wide system health, user activity, and restoration analytics.`}
+          pills={metrics ? [
+            { icon: Users, label: `${metrics.total_users} users` },
+            { icon: CalendarDays, label: `${metrics.total_planting_events} planting events` },
+            { icon: AlertTriangle, label: `${metrics.threat_reports_total} threat reports` },
+          ] : undefined}
+          actions={
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/25 disabled:opacity-60"
+            >
+              <RefreshCw className={cn('w-4 h-4', refreshing && 'animate-spin')} />
+              Refresh data
+            </button>
+          }
+        />
 
         {/* System health banner */}
         {health && <SystemHealthBanner health={health} />}

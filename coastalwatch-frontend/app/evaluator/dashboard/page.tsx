@@ -10,6 +10,7 @@ import SidebarLayout from '@/components/layout/SidebarLayout'
 import StatCard from '@/components/ui/StatCard'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { useAuth } from '@/lib/auth-context'
 import { fetchSites, fetchSpecies } from '@/lib/mangrove-api'
 import type { RestorationSite, MangroveSpecies } from '@/lib/types'
@@ -54,27 +55,26 @@ export default function EvaluatorDashboardPage() {
 
   return (
     <SidebarLayout title={`Welcome, ${user?.name?.split(' ')[0]}`} subtitle="Research Evaluator — Scientific Review">
-      <div className="page-container space-y-8">
+      <div className="page-container space-y-5">
 
-        {/* Evaluator access banner */}
-        <div className="relative overflow-hidden rounded-2xl border border-purple-100 bg-gradient-to-r from-purple-50 via-fuchsia-50 to-indigo-50 p-5">
-          <div className="relative flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center shrink-0 shadow-lg">
-              <Microscope className="w-6 h-6 text-white" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                <p className="text-sm font-bold text-purple-900">Research Evaluator Access</p>
-                <span className="inline-flex items-center gap-1 bg-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                  <Eye className="w-2.5 h-2.5" /> Review & validate
-                </span>
-              </div>
-              <p className="text-xs text-purple-700">
-                Review monitoring data and analytics, and validate AI species classifications. Field data submission and administration are out of scope.
-              </p>
-            </div>
-          </div>
-        </div>
+        <PageHeroBanner
+          badge="RESEARCH EVALUATOR"
+          badgeIcon={Microscope}
+          watermarkIcon={Microscope}
+          title={`Welcome, ${user?.name?.split(' ')[0] ?? 'Evaluator'}`}
+          subtitle="Review monitoring data, survival analytics, and validate AI mangrove species classifications."
+          pills={[
+            { icon: Eye, label: 'Review & validate' },
+            { icon: Brain, label: `${mlSpecies} ML species` },
+            { icon: MapPin, label: `${sites.length} sites` },
+          ]}
+          actions={
+            <Link href="/analytics" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+              <BarChart2 className="w-4 h-4" />
+              Open Analytics
+            </Link>
+          }
+        />
 
         {/* Stat cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 stagger">

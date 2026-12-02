@@ -75,7 +75,7 @@
   /* ── Cards ───────────────────────────────────────────────────────────────── */
   .card {
     @apply bg-white rounded-2xl border border-emerald-950/[0.06]
-           shadow-[0_2px_8px_rgba(6,78,59,0.05),0_1px_2px_rgba(0,0,0,0.04)] p-6;
+           shadow-[0_2px_8px_rgba(6,78,59,0.05),0_1px_2px_rgba(0,0,0,0.04)] p-5;
   }
   .card-hover {
     @apply card hover:shadow-[0_8px_22px_rgba(6,78,59,0.10)] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer;
@@ -117,7 +117,7 @@
   .table-cell { @apply px-4 py-3.5 text-sm text-gray-700; }
 
   /* ── Layout helpers ──────────────────────────────────────────────────────── */
-  .page-container { @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8; }
+  .page-container { @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5; }
   .page-title     { @apply text-2xl font-bold text-gray-900 tracking-tight; }
   .page-subtitle  { @apply text-sm text-gray-500 mt-0.5; }
   .section-title  { @apply text-sm font-semibold text-gray-900; }

@@ -245,7 +245,7 @@ export default function AdminBackupPage() {
             </div>
           </div>
           <button
-            onClick={() => toast('Restoration is a manual, supervised operation. Contact your administrator to proceed.', { icon: '🛡️' })}
+            onClick={() => toast('Restoration is a manual, supervised operation. Contact your administrator to proceed.')}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 transition-colors shrink-0">
             Request restoration
           </button>

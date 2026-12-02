@@ -11,6 +11,7 @@ import StatCard from '@/components/ui/StatCard'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
 import WeatherForecastCard from '@/components/dashboard/WeatherForecastCard'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { useAuth } from '@/lib/auth-context'
 import { fetchOpenEvents, fetchMyRegistrations } from '@/lib/mangrove-api'
 import api from '@/lib/api'
@@ -84,12 +85,31 @@ export default function VolunteerDashboardPage() {
 
   return (
     <SidebarLayout title={`Welcome, ${firstName}!`} subtitle="Participant Dashboard">
-      <div className="page-container space-y-8">
+      <div className="page-container space-y-5">
 
-        {/* Date */}
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest animate-slide-up">
-          {format(new Date(), 'EEEE, MMMM d, yyyy')}
-        </p>
+        <PageHeroBanner
+          badge="PARTICIPANT PORTAL"
+          badgeIcon={TreePine}
+          watermarkIcon={TreePine}
+          title={`Welcome, ${firstName}!`}
+          subtitle={`${format(new Date(), 'EEEE, MMMM d, yyyy')} · Join Gloria mangrove planting activities, track your registrations, or request a community event.`}
+          pills={[
+            { icon: CalendarCheck, label: `${confirmedRegs.length} events joined` },
+            { icon: Clock, label: `${pendingRequests.length} pending requests` },
+          ]}
+          actions={
+            <>
+              <Link href="/events" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+                <CalendarDays className="w-4 h-4" />
+                View Planting Events
+              </Link>
+              <Link href="/events/request" className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/25">
+                <Building2 className="w-4 h-4" />
+                Request Event
+              </Link>
+            </>
+          }
+        />
 
         <WeatherForecastCard />
 
@@ -119,18 +139,6 @@ export default function VolunteerDashboardPage() {
             bgColor="bg-blue-50"
             accentClass="border-l-4 border-blue-500 reveal"
           />
-        </div>
-
-        {/* Action buttons */}
-        <div className="flex flex-wrap gap-3 reveal">
-          <Link href="/events" className="btn-primary group">
-            <CalendarDays className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
-            View Planting Events
-          </Link>
-          <Link href="/events/request" className="group inline-flex items-center gap-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 shadow-sm transition hover:-translate-y-0.5 hover:border-amber-500 hover:bg-amber-100 hover:shadow-md">
-            <Building2 className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
-            Request Event
-          </Link>
         </div>
 
         {/* Content grid */}

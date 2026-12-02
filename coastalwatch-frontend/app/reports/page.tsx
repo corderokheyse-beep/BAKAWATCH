@@ -7,11 +7,12 @@ import Link from 'next/link'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import Badge from '@/components/ui/Badge'
 import Pagination from '@/components/ui/Pagination'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import api from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import type { Report, PaginatedResponse, ReportCategory } from '@/lib/types'
-import { formatDate, CATEGORY_ICONS, getReportPhotoUrls } from '@/lib/utils'
-import { Search, MapPin, Calendar, Leaf } from 'lucide-react'
+import { formatDate, getReportPhotoUrls } from '@/lib/utils'
+import { Search, MapPin, Calendar, Leaf, FileText, Plus, AlertTriangle, Sprout, Bug, Droplets } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export default function ReportsPage() {
@@ -69,18 +70,21 @@ export default function ReportsPage() {
 
   return (
     <SidebarLayout>
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="page-container space-y-5">
 
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 animate-slide-up">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Field Reports</h1>
-            <p className="text-gray-500 text-sm mt-1">
-              {data?.total ?? 0} report{(data?.total ?? 0) !== 1 ? 's' : ''}{' '}
-              {filters.mine ? 'submitted by you' : 'submitted by the community'}
-            </p>
-          </div>
-        </div>
+        <PageHeroBanner
+          badge="COMMUNITY & FIELD REPORTS"
+          badgeIcon={FileText}
+          watermarkIcon={FileText}
+          title="Field Reports"
+          subtitle={`${data?.total ?? 0} report${(data?.total ?? 0) !== 1 ? 's' : ''} ${filters.mine ? 'submitted by you' : 'submitted across Gloria'}.`}
+          actions={(
+            <Link href="/reports/new" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+              <Plus className="w-4 h-4" />
+              Submit Report
+            </Link>
+          )}
+        />
 
         {/* Filters — only rendered client-side to avoid hydration mismatch */}
         {mounted && (
@@ -114,7 +118,7 @@ export default function ReportsPage() {
                 <option value="event_accomplishment">Accomplishment Reports</option>
                 {(['damage', 'restoration', 'wildlife', 'pollution', 'other'] as ReportCategory[]).map(c => (
                   <option key={c} value={c}>
-                    {CATEGORY_ICONS[c]} {c.charAt(0).toUpperCase() + c.slice(1)}
+                    {c.charAt(0).toUpperCase() + c.slice(1)}
                   </option>
                 ))}
               </select>
@@ -178,8 +182,12 @@ export default function ReportsPage() {
                       />
                     </div>
                   ) : (
-                    <div className="h-44 bg-gradient-to-br from-primary-50 to-ocean-50 flex items-center justify-center text-5xl">
-                      {CATEGORY_ICONS[report.category]}
+                    <div className="h-44 bg-gradient-to-br from-primary-50 to-ocean-50 flex items-center justify-center text-primary-600">
+                      {report.category === 'damage' ? <AlertTriangle className="w-12 h-12 text-amber-600" />
+                        : report.category === 'restoration' ? <Sprout className="w-12 h-12 text-green-600" />
+                        : report.category === 'wildlife' ? <Bug className="w-12 h-12 text-teal-600" />
+                        : report.category === 'pollution' ? <Droplets className="w-12 h-12 text-blue-600" />
+                        : <MapPin className="w-12 h-12 text-primary-600" />}
                     </div>
                   )}
                   <div className="p-4">

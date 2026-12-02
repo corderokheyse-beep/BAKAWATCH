@@ -11,6 +11,7 @@ import api from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { cn } from '@/lib/utils'
 import type { RestorationSite } from '@/lib/types'
 import toast from 'react-hot-toast'
@@ -214,28 +215,30 @@ export default function AnalyticsIndexPage() {
 
   return (
     <SidebarLayout title="Analytics" subtitle={user?.role === 'volunteer' ? 'Read-only restoration analytics' : 'Site-level restoration analytics'}>
-      <div className="page-container space-y-6">
+      <div className="page-container space-y-5">
 
-        {/* Header */}
-        <div className="animate-slide-up flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold text-primary-600 uppercase tracking-widest mb-1">Analytics</p>
-            <h1 className="page-title">Restoration Analytics</h1>
-            <p className="page-subtitle">
-              Overview of all restoration sites — survival rates, species distribution, growth trends and ecosystem data.
-            </p>
-          </div>
-          {canResetRestorationData && (
+        <PageHeroBanner
+          badge="ANALYTICS"
+          badgeIcon={BarChart2}
+          watermarkIcon={TrendingUp}
+          title="Restoration Analytics"
+          subtitle="Overview of all restoration sites — survival rates, species distribution, growth trends and ecosystem data."
+          pills={[
+            { icon: MapPin, label: `${sites.length} sites` },
+            { icon: TreePine, label: `${totalTrees.toLocaleString()} planted` },
+            { icon: TrendingUp, label: avgSurvival != null ? `${avgSurvival}% avg survival` : 'No survival data' },
+          ]}
+          actions={canResetRestorationData ? (
             <button
               type="button"
               onClick={() => { setResetConfirmation(''); setResetModalOpen(true) }}
-              className="btn-secondary shrink-0 gap-2 text-red-700 hover:bg-red-50 hover:border-red-200"
+              className="inline-flex items-center gap-2 rounded-xl border border-red-300/40 bg-red-500/20 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-red-500/35"
             >
               <RotateCcw className="w-4 h-4" />
               Reset restoration activity
             </button>
-          )}
-        </div>
+          ) : undefined}
+        />
 
         {/* ── Summary cards ──────────────────────────────────────────────────── */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 stagger">

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { AlertTriangle } from 'lucide-react'
 
 /**
  * Route-level error boundary. Next.js routes render/navigation errors here —
@@ -44,8 +45,8 @@ export default function Error({
 
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-6 text-center">
-      <div className="w-14 h-14 rounded-2xl bg-red-50 flex items-center justify-center">
-        <span className="text-2xl">⚠️</span>
+      <div className="w-14 h-14 rounded-2xl bg-red-50 flex items-center justify-center text-red-600">
+        <AlertTriangle className="w-7 h-7" />
       </div>
       <div>
         <h2 className="text-lg font-bold text-gray-900">Something went wrong</h2>

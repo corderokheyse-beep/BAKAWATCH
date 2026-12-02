@@ -10,7 +10,7 @@ import { formatDate, getReportPhotoUrls, resolveImageUrl } from '@/lib/utils'
 import type { Report, ReportUpdate, ReportStatusHistoryEntry } from '@/lib/types'
 import { readJpegGps } from '@/lib/exif-gps'
 import PhotoCapture from '@/components/ui/PhotoCapture'
-import { Plus, Camera, Check, X, Clock, ImageOff, MapPin } from 'lucide-react'
+import { Plus, Camera, Check, X, Clock, ImageOff, MapPin, AlertTriangle } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 const LocationPicker = dynamic(() => import('@/components/map/LocationPicker'), { ssr: false })
@@ -202,7 +202,7 @@ export default function MonitoringTimeline({ reportId }: { reportId: number; rep
         onPhoto={file => selectPhotoFiles([...photos, file].slice(0, 5))}
         onPhotos={files => selectPhotoFiles([...photos, ...files].slice(0, 5))}
       />
-      {!hasExifGps && <div className="space-y-2"><p className="text-xs text-amber-800">⚠️ GPS location missing. Tap the map to pin the site or use current location (optional).</p><button type="button" className="btn-secondary min-h-10" onClick={useCurrentLocation} disabled={locating}>{locating ? 'Finding current location…' : 'Use current location'}</button><LocationPicker latitude={coordinates?.lat ?? null} longitude={coordinates?.lng ?? null} onChange={(lat, lng) => setCoordinates({ lat, lng })} /></div>}
+      {!hasExifGps && <div className="space-y-2"><p className="text-xs text-amber-800 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> GPS location missing. Tap the map to pin the site or use current location (optional).</p><button type="button" className="btn-secondary min-h-10" onClick={useCurrentLocation} disabled={locating}>{locating ? 'Finding current location…' : 'Use current location'}</button><LocationPicker latitude={coordinates?.lat ?? null} longitude={coordinates?.lng ?? null} onChange={(lat, lng) => setCoordinates({ lat, lng })} /></div>}
       {photos.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-xs text-gray-600">{photos.length} photo(s) selected.</p>

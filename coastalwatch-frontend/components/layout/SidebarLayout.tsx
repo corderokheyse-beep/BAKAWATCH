@@ -9,7 +9,7 @@ import { getNavLinks, roleLabel } from '@/lib/nav-links'
 import NotificationBell from '@/components/layout/NotificationBell'
 import AnnouncementBanner from '@/components/ui/AnnouncementBanner'
 import BakawatchLogo from '@/components/ui/BakawatchLogo'
-import { LogOut, Menu, Shield, ChevronRight } from 'lucide-react'
+import { LogOut, Menu, Shield, ChevronRight, X } from 'lucide-react'
 
 interface SidebarLayoutProps {
   children: React.ReactNode
@@ -310,7 +310,7 @@ export default function SidebarLayout({ children, title, subtitle }: SidebarLayo
                 className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
                 aria-label="Close navigation menu"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
             <SidebarContent

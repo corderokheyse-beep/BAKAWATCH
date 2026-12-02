@@ -11,7 +11,7 @@ import type { MangroveSpecies, PlantingEvent } from '@/lib/types'
 import api from '@/lib/api'
 import { formatDate } from '@/lib/utils'
 import { readJpegGps } from '@/lib/exif-gps'
-import { X } from 'lucide-react'
+import { X, AlertTriangle } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 const MAX_BYTES = 10 * 1024 * 1024
@@ -211,7 +211,7 @@ export default function EventAccomplishmentPage() {
           <label className="block text-sm font-semibold">Documentation photos (1–5)<input className="input mt-1 min-h-12" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple onChange={e => void choosePhotos(e.target.files)} /></label>
           <p className="text-xs text-gray-500">{photos.length} photo(s) selected. Each file must be 10 MB or smaller.</p>
           {photos.length > 0 && <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{photos.map((file, index) => <div key={`${file.name}-${file.lastModified}`} className="relative"><img src={photoPreviews[index]} alt={file.name} className="rounded-lg aspect-square w-full object-cover" /><button type="button" onClick={() => removePhoto(index)} aria-label={`Remove ${file.name}`} className="absolute right-2 top-2 h-9 w-9 rounded-full bg-white/95 text-gray-700 shadow flex items-center justify-center"><X className="w-4 h-4" /></button></div>)}</div>}
-          {!hasExifGps && photos.length > 0 && <div className="space-y-2"><p className="text-sm text-amber-800">⚠️ GPS location missing. Tap the map to pin the planting spot or use current location.</p><button type="button" className="btn-secondary min-h-11" onClick={useCurrentLocation} disabled={locating}>{locating ? 'Finding current location…' : 'Use current location'}</button><LocationPicker latitude={coordinates?.lat ?? null} longitude={coordinates?.lng ?? null} onChange={(lat, lng) => setCoordinates({ lat, lng })} /></div>}
+          {!hasExifGps && photos.length > 0 && <div className="space-y-2"><p className="text-sm text-amber-800 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0" /> GPS location missing. Tap the map to pin the planting spot or use current location.</p><button type="button" className="btn-secondary min-h-11" onClick={useCurrentLocation} disabled={locating}>{locating ? 'Finding current location…' : 'Use current location'}</button><LocationPicker latitude={coordinates?.lat ?? null} longitude={coordinates?.lng ?? null} onChange={(lat, lng) => setCoordinates({ lat, lng })} /></div>}
           <label className="block text-sm font-semibold">Observation / Remarks <span className="font-normal text-gray-400">(optional)</span><textarea className="input mt-1 min-h-28" maxLength={5000} value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Issues encountered, site condition, weather..." /></label>
         </section>
         <button onClick={submit} disabled={submitting || Boolean(dispatch?.dispatch_required && dispatch.allocations.length === 0)} className="btn-primary min-h-12 w-full justify-center">{submitting ? 'Submitting…' : 'Submit Accomplishment Report'}</button>

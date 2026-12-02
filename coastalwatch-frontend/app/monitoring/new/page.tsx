@@ -10,6 +10,7 @@ import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import MonitoringForm from '@/components/forms/MonitoringForm'
 import type { PlantationRecord } from '@/lib/types'
+import { ShieldAlert } from 'lucide-react'
 
 // Only field workers and MENRO officers can submit monitoring records â€” admin is view-only
 const ALLOWED_ROLES = ['field_worker', 'menro', 'staff'] as const
@@ -59,8 +60,8 @@ export default function NewMonitoringPage() {
     return (
       <SidebarLayout>
         <div className="max-w-lg mx-auto px-4 py-16 text-center space-y-3">
-          <div className="w-14 h-14 rounded-2xl bg-red-50 flex items-center justify-center mx-auto">
-            <span className="text-2xl">🚫</span>
+          <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-7 h-7" />
           </div>
           <h2 className="text-lg font-bold text-gray-900">Access Restricted</h2>
           <p className="text-sm text-gray-500">

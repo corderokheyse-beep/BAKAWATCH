@@ -11,11 +11,12 @@ import api from '@/lib/api'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { formatDate } from '@/lib/utils'
 import { getZonation } from '@/lib/mangrove-zonation'
 import type { PlantingEvent, RestorationSite, MangroveSpecies, SeedlingAvailability } from '@/lib/types'
 import EventScheduleConditionHint from '@/components/events/EventScheduleConditionHint'
-import { Calendar, MapPin, Users, CheckCircle2, TreePine, Loader2, Clock, Plus, X, Pencil, Trash2, Building2, Eye, CheckCircle, XCircle, RefreshCw, Search, UserCheck, Send, User, Mail, Phone, Leaf } from 'lucide-react'
+import { Calendar, MapPin, Users, CheckCircle2, TreePine, Loader2, Clock, Plus, X, Pencil, Trash2, Building2, Eye, CheckCircle, XCircle, RefreshCw, Search, UserCheck, Send, User, Mail, Phone, Leaf, AlertTriangle } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { cn } from '@/lib/utils'
 import toast from 'react-hot-toast'
@@ -820,37 +821,40 @@ function EventsPageInner() {
 
   return (
     <SidebarLayout>
-      <div className="max-w-5xl mx-auto px-4 py-8">
+      <div className="page-container space-y-5">
 
-        {/* Header */}
-        <div className="flex items-start justify-between mb-7 animate-slide-up">
-          <div>
-            <h1 className="page-title">Planting Events</h1>
-            <p className="page-subtitle">
-              {events.length > 0
-                ? `${events.length} upcoming event${events.length !== 1 ? 's' : ''}`
-                : 'Upcoming mangrove planting activities in Gloria'}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap justify-end">
-            {/* Public / community users can request an event */}
-            {user && !canManage && user.role !== 'field_worker' && (
-              <Link
-                href="/events/request"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-100 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
-              >
-                <Building2 className="w-4 h-4" />
-                Request Event
-              </Link>
-            )}
-            {canManage && (
-              <button onClick={openCreate} className="btn-primary group">
-                <Plus className="w-4 h-4 transition-transform duration-200 group-hover:rotate-90" />
-                New Event
-              </button>
-            )}
-          </div>
-        </div>
+        <PageHeroBanner
+          badge="PLANTING EVENTS"
+          badgeIcon={Calendar}
+          watermarkIcon={Calendar}
+          title="Planting Events"
+          subtitle={events.length > 0
+            ? `${events.length} upcoming mangrove planting event${events.length !== 1 ? 's' : ''} in Gloria.`
+            : 'Upcoming mangrove planting activities across Gloria, Oriental Mindoro.'}
+          pills={[
+            { icon: Calendar, label: `${events.length} upcoming` },
+            { icon: Clock, label: `${pastEvents.length} past` },
+          ]}
+          actions={(
+            <>
+              {user && !canManage && user.role !== 'field_worker' && (
+                <Link
+                  href="/events/request"
+                  className="inline-flex items-center gap-2 rounded-xl border border-amber-300/60 bg-amber-400/20 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-amber-400/30"
+                >
+                  <Building2 className="w-4 h-4" />
+                  Request Event
+                </Link>
+              )}
+              {canManage && (
+                <button onClick={openCreate} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+                  <Plus className="w-4 h-4" />
+                  New Event
+                </button>
+              )}
+            </>
+          )}
+        />
 
         {/* Tab bar — only for menro/staff */}
         {canManage && (
@@ -1932,8 +1936,9 @@ function EventsPageInner() {
                       disabled={remaining < 1} />
                   </label>
                   {hasShortage && (
-                    <p className="mt-1.5 text-xs font-semibold text-red-600">
-                      ⚠️ Stock shortage: cannot dispatch {toDispatch.toLocaleString()} seedlings because only {stock.toLocaleString()} are available at this site.
+                    <p className="mt-1.5 text-xs font-semibold text-red-600 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      Stock shortage: cannot dispatch {toDispatch.toLocaleString()} seedlings because only {stock.toLocaleString()} are available at this site.
                     </p>
                   )}
                 </div>

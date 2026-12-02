@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { useAuth } from '@/lib/auth-context'
 import api from '@/lib/api'
 import { fetchMyPlantationRecords } from '@/lib/mangrove-api'
@@ -98,19 +99,23 @@ export default function MyPlantationsPage() {
     <SidebarLayout title="My Plantations" subtitle="Your submitted plantation records">
       <div className="page-container space-y-5">
 
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4 animate-slide-up">
-          <div>
-            <h1 className="page-title">My Plantations</h1>
-            <p className="page-subtitle">
-              {records.length} record{records.length !== 1 ? 's' : ''} submitted
-            </p>
-          </div>
-          <Link href="/plantation/new" className="btn-primary text-sm group shrink-0">
-            <Plus className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
-            New Record
-          </Link>
-        </div>
+        <PageHeroBanner
+          badge="PLANTATION RECORDS"
+          badgeIcon={TreePine}
+          watermarkIcon={TreePine}
+          title="My Plantations"
+          subtitle={`${records.length} plantation cohort${records.length !== 1 ? 's' : ''} recorded across Gloria restoration sites.`}
+          pills={[
+            { icon: TreePine, label: `${counts.active} active` },
+            { icon: MapPin, label: `${siteOptions.length} sites` },
+          ]}
+          actions={(
+            <Link href="/plantation/new" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+              <Plus className="w-4 h-4" />
+              New Record
+            </Link>
+          )}
+        />
 
         {/* Compact summary row — most important number first */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

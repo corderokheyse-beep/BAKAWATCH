@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { useAuth } from '@/lib/auth-context'
 import { fetchMyMonitoringRecords } from '@/lib/mangrove-api'
 import type { MonitoringRecord } from '@/lib/types'
@@ -63,25 +64,29 @@ export default function MyMonitoringPage() {
     <SidebarLayout title="My Monitoring Records" subtitle="Your submitted monitoring checks">
       <div className="page-container space-y-5">
 
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4 animate-slide-up">
-          <div>
-            <h1 className="page-title">My Monitoring Records</h1>
-            <p className="page-subtitle">
-              {records.length} check{records.length !== 1 ? 's' : ''} submitted
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <Link href="/plantation" className="btn-secondary text-sm">
-              <TreePine className="w-4 h-4" />
-              Plantation Records
-            </Link>
-            <Link href="/monitoring/new" className="btn-primary text-sm group">
-              <Plus className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
-              New Check
-            </Link>
-          </div>
-        </div>
+        <PageHeroBanner
+          badge="GROWTH MONITORING"
+          badgeIcon={Activity}
+          watermarkIcon={Activity}
+          title="My Monitoring Records"
+          subtitle={`${records.length} survival & growth check${records.length !== 1 ? 's' : ''} submitted across Gloria sites.`}
+          pills={[
+            { icon: CheckCircle2, label: `${aliveCount} alive` },
+            { icon: AlertTriangle, label: `${deadCount} dead` },
+          ]}
+          actions={(
+            <>
+              <Link href="/plantation" className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/25">
+                <TreePine className="w-4 h-4" />
+                Plantation Records
+              </Link>
+              <Link href="/monitoring/new" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+                <Plus className="w-4 h-4" />
+                New Check
+              </Link>
+            </>
+          )}
+        />
 
         {/* Compact summary row — most important number first */}
         <div className="grid grid-cols-3 gap-3">

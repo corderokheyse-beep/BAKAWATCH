@@ -28,11 +28,11 @@ const SitePolygonMap = dynamic(() => import('@/components/map/SitePolygonMap'), 
 type Tab = 'overview' | 'plantations' | 'photos'
 
 const STATUS_CONFIG: Record<string, {
-  label: string; icon: string; color: string; fill: string; bg: string; text: string
+  label: string; color: string; fill: string; bg: string; text: string
 }> = {
-  active:      { label: 'Active',      icon: '🌿', color: '#15803d', fill: '#22c55e', bg: '#f0fdf4', text: '#15803d' },
-  in_progress: { label: 'In Progress', icon: '⏳', color: '#b45309', fill: '#f59e0b', bg: '#fffbeb', text: '#b45309' },
-  inactive:    { label: 'Inactive',    icon: '⛔', color: '#4b5563', fill: '#9ca3af', bg: '#f9fafb', text: '#4b5563' },
+  active:      { label: 'Active',      color: '#15803d', fill: '#22c55e', bg: '#f0fdf4', text: '#15803d' },
+  in_progress: { label: 'In Progress', color: '#b45309', fill: '#f59e0b', bg: '#fffbeb', text: '#b45309' },
+  inactive:    { label: 'Inactive',    color: '#4b5563', fill: '#9ca3af', bg: '#f9fafb', text: '#4b5563' },
 }
 
 const PLANTATION_STATUS_CONFIG: Record<string, { icon: React.ReactNode; color: string }> = {
@@ -371,7 +371,16 @@ export default function SiteDetailPage() {
           </Link>
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-start gap-3 min-w-0">
-              <span className="text-3xl mt-1 shrink-0">{cfg.icon}</span>
+              <span
+                className="w-10 h-10 rounded-xl flex items-center justify-center mt-0.5 shrink-0"
+                style={{ background: cfg.bg, color: cfg.color }}
+              >
+                {site.status === 'active'
+                  ? <CheckCircle className="w-5 h-5" />
+                  : site.status === 'in_progress'
+                    ? <Clock className="w-5 h-5" />
+                    : <XCircle className="w-5 h-5" />}
+              </span>
               <div className="min-w-0">
                 {editingName ? (
                   <div className="flex items-center gap-1.5">

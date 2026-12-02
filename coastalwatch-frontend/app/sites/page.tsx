@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth-context'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import type { RestorationSite, SiteType } from '@/lib/types'
 import { getDisplayedMangroveSites, SITE_TYPE_CONFIG, SITE_TYPE_OPTIONS } from '@/lib/mangrove-sites'
 import {
@@ -68,23 +69,25 @@ export default function SitesPage() {
 
   return (
     <SidebarLayout>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="page-container space-y-5">
 
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 animate-slide-up">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Restoration Sites</h1>
-            <p className="text-sm text-gray-500 mt-0.5">
-              {displayedSites.length} site{displayedSites.length !== 1 ? 's' : ''} across Gloria, Oriental Mindoro
-            </p>
-          </div>
-          {user?.role === 'menro' && (
-            <Link href="/sites/new" className="btn-primary flex items-center gap-2 text-sm group shrink-0">
-              <Plus className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
+        <PageHeroBanner
+          badge="COASTAL SITES"
+          badgeIcon={MapPin}
+          watermarkIcon={TreePine}
+          title="Restoration Sites"
+          subtitle={`${displayedSites.length} mangrove restoration site${displayedSites.length !== 1 ? 's' : ''} across Gloria, Oriental Mindoro.`}
+          pills={[
+            { icon: Sprout, label: `${statusCounts.active ?? 0} active` },
+            { icon: Clock, label: `${statusCounts.in_progress ?? 0} in progress` },
+          ]}
+          actions={user?.role === 'menro' ? (
+            <Link href="/sites/new" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+              <Plus className="w-4 h-4" />
               Add Site
             </Link>
-          )}
-        </div>
+          ) : undefined}
+        />
 
         {/* Status + type summary chips */}
         <div className="flex flex-wrap gap-2 animate-fade-in">

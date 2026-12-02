@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { useAuth } from '@/lib/auth-context'
 import {
   fetchAdminAnnouncements, createAnnouncement,
@@ -121,14 +122,23 @@ export default function AnnouncementsPage() {
 
   return (
     <SidebarLayout title="Announcements" subtitle="Post system-wide announcements to BAKAWATCH users">
-      <div className="page-container space-y-6">
+      <div className="page-container space-y-5">
 
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-500">{announcements.length} announcement{announcements.length !== 1 ? 's' : ''}</p>
-          <button onClick={openNew} className="btn-primary gap-1.5">
-            <Plus className="w-4 h-4" /> New Announcement
-          </button>
-        </div>
+        <PageHeroBanner
+          badge="SYSTEM ANNOUNCEMENTS"
+          badgeIcon={Megaphone}
+          watermarkIcon={Megaphone}
+          title="Announcements"
+          subtitle="Post and manage official notices for Gloria mangrove volunteers, field workers, and staff."
+          pills={[
+            { icon: Bell, label: `${announcements.length} announcement${announcements.length !== 1 ? 's' : ''}` },
+          ]}
+          actions={(
+            <button onClick={openNew} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+              <Plus className="w-4 h-4" /> New Announcement
+            </button>
+          )}
+        />
 
         {announcements.length === 0 ? (
           <div className="text-center py-20">
@@ -204,10 +214,10 @@ export default function AnnouncementsPage() {
                 <div>
                   <label className="label">Type</label>
                   <select className="input" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value as AnnouncementType }))}>
-                    <option value="info">ℹ️ Info</option>
-                    <option value="success">✅ Success</option>
-                    <option value="warning">⚠️ Warning</option>
-                    <option value="urgent">🔔 Urgent</option>
+                    <option value="info">Info</option>
+                    <option value="success">Success</option>
+                    <option value="warning">Warning</option>
+                    <option value="urgent">Urgent</option>
                   </select>
                 </div>
                 <div>

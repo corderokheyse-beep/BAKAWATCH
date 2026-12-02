@@ -10,6 +10,7 @@ import SidebarLayout from '@/components/layout/SidebarLayout'
 import StatCard from '@/components/ui/StatCard'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { useAuth } from '@/lib/auth-context'
 import { fetchSites } from '@/lib/mangrove-api'
 import type { RestorationSite } from '@/lib/types'
@@ -51,27 +52,26 @@ export default function DenrDashboardPage() {
 
   return (
     <SidebarLayout title={`Welcome, ${user?.name?.split(' ')[0]}`} subtitle="DENR Evaluator — Authorized Review">
-      <div className="page-container space-y-8">
+      <div className="page-container space-y-5">
 
-        {/* Read-only access banner */}
-        <div className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 via-sky-50 to-indigo-50 p-5">
-          <div className="relative flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shrink-0 shadow-lg">
-              <ShieldCheck className="w-6 h-6 text-white" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                <p className="text-sm font-bold text-blue-900">DENR Authorized Review Access</p>
-                <span className="inline-flex items-center gap-1 bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                  <Eye className="w-2.5 h-2.5" /> Read-only
-                </span>
-              </div>
-              <p className="text-xs text-blue-700">
-                Review authorized monitoring data, analytics, and generated reports. This role does not submit or edit field records.
-              </p>
-            </div>
-          </div>
-        </div>
+        <PageHeroBanner
+          badge="DENR AUTHORIZED REVIEW"
+          badgeIcon={ShieldCheck}
+          watermarkIcon={ShieldCheck}
+          title={`Welcome, ${user?.name?.split(' ')[0] ?? 'Evaluator'}`}
+          subtitle="Review authorized monitoring data, analytics, and generated reports across Gloria's restoration sites."
+          pills={[
+            { icon: Eye, label: 'Read-only oversight' },
+            { icon: MapPin, label: `${sites.length} restoration sites` },
+            { icon: TreePine, label: `${totalPlanted} trees planted` },
+          ]}
+          actions={
+            <Link href="/analytics" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+              <BarChart2 className="w-4 h-4" />
+              View Analytics
+            </Link>
+          }
+        />
 
         {/* Stat cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 stagger">

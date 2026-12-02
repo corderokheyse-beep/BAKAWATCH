@@ -11,12 +11,12 @@ import StatCard from '@/components/ui/StatCard'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Badge from '@/components/ui/Badge'
 import WeatherForecastCard from '@/components/dashboard/WeatherForecastCard'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { useAuth } from '@/lib/auth-context'
 import { fetchSites, fetchOpenEvents } from '@/lib/mangrove-api'
 import api from '@/lib/api'
 import type { RestorationSite, PlantingEvent } from '@/lib/types'
-import { CATEGORY_ICONS } from '@/lib/utils'
-import { TreePine, AlertTriangle, ArrowRight, Plus, FileText, CalendarDays, TrendingUp } from 'lucide-react'
+import { TreePine, AlertTriangle, ArrowRight, Plus, FileText, CalendarDays, TrendingUp, Sprout, Leaf, Bug, Droplets, MapPin } from 'lucide-react'
 
 const CATEGORY_LABELS: Record<string, string> = {
   damage: 'Damage', restoration: 'Restoration', wildlife: 'Wildlife', pollution: 'Pollution', other: 'Other',
@@ -81,14 +81,32 @@ export default function FieldDashboardPage() {
 
   return (
     <SidebarLayout title={`Welcome, ${user?.name?.split(' ')[0]}`} subtitle="Volunteer / Bantay Bakawan — Your submissions and tasks">
-      <div className="page-container space-y-8">
+      <div className="page-container space-y-5">
 
-        {/* Header */}
-        <div className="animate-slide-up">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">
-            {format(new Date(), 'EEEE, MMMM d, yyyy')}
-          </p>
-        </div>
+        <PageHeroBanner
+          badge="BANTAY BAKAWAN FIELD"
+          badgeIcon={Sprout}
+          watermarkIcon={TreePine}
+          title={`Welcome, ${user?.name?.split(' ')[0] ?? 'Field Worker'}`}
+          subtitle={`${format(new Date(), 'EEEE, MMMM d, yyyy')} · Monitor mangrove growth, submit threat reports, and join coastal planting drives.`}
+          pills={[
+            { icon: TreePine, label: `${treesPlanted} trees planted` },
+            { icon: CalendarDays, label: `${upcomingEvents.length} upcoming events` },
+            { icon: FileText, label: `${reports.length} reports` },
+          ]}
+          actions={
+            <>
+              <Link href="/reports/new" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+                <Plus className="w-4 h-4" />
+                Report Threat
+              </Link>
+              <Link href="/monitoring/new" className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/25">
+                <TrendingUp className="w-4 h-4" />
+                Monitor Growth
+              </Link>
+            </>
+          }
+        />
 
         <WeatherForecastCard />
 
@@ -124,8 +142,12 @@ export default function FieldDashboardPage() {
               {reports.slice(0, 8).map(r => (
                 <Link key={r.id} href="/reports"
                   className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm cursor-pointer group">
-                  <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center shrink-0 text-sm">
-                    {CATEGORY_ICONS[r.category] ?? '📍'}
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center shrink-0 text-amber-700">
+                    {r.category === 'damage' ? <AlertTriangle className="w-4 h-4" />
+                      : r.category === 'restoration' ? <Sprout className="w-4 h-4 text-green-600" />
+                      : r.category === 'wildlife' ? <Bug className="w-4 h-4 text-teal-600" />
+                      : r.category === 'pollution' ? <Droplets className="w-4 h-4 text-blue-600" />
+                      : <MapPin className="w-4 h-4 text-gray-600" />}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900 truncate group-hover:text-primary-700 transition-colors">

@@ -14,7 +14,7 @@ import type { SiteAnalytics, RestorationSite, GrowthPrediction, MangroveSpecies 
 import {
   ArrowLeft, MapPin, Leaf, TreePine, TrendingUp,
   CheckCircle, XCircle, BarChart2,
-  Activity, Sprout, Brain,
+  Activity, Sprout, Brain, AlertTriangle, Trees,
 } from 'lucide-react'
 
 const SurvivalChart      = nextDynamic(() => import('@/components/charts/SurvivalChart'),       { ssr: false })
@@ -392,7 +392,9 @@ export default function SiteAnalyticsPage() {
             <div className="space-y-4">
               {!sr.is_official && (
                 <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
-                  <span className="font-bold shrink-0">⚠ Configurable default</span>
+                  <span className="inline-flex items-center gap-1 font-bold shrink-0">
+                    <AlertTriangle className="w-3.5 h-3.5" /> Configurable default
+                  </span>
                   <span>
                     This uses a configurable default methodology and is <strong>not yet confirmed</strong> as
                     an official MENRO/DENR figure. Methodology version:{' '}
@@ -542,18 +544,20 @@ export default function SiteAnalyticsPage() {
             // The four stages in the required display order. "Young Tree" maps to
             // the backend's 'juvenile' stage.
             const STAGES = [
-              { key: 'seedling', label: 'Seedling',   icon: '🌱', cls: 'bg-green-50 text-green-700 border-green-200' },
-              { key: 'sapling',  label: 'Sapling',    icon: '🌿', cls: 'bg-teal-50 text-teal-700 border-teal-200' },
-              { key: 'juvenile', label: 'Young Tree', icon: '🌳', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
-              { key: 'mature',   label: 'Mature',     icon: '🌲', cls: 'bg-primary-50 text-primary-700 border-primary-200' },
+              { key: 'seedling', label: 'Seedling',   Icon: Sprout,   cls: 'bg-green-50 text-green-700 border-green-200' },
+              { key: 'sapling',  label: 'Sapling',    Icon: Leaf,     cls: 'bg-teal-50 text-teal-700 border-teal-200' },
+              { key: 'juvenile', label: 'Young Tree', Icon: Trees,    cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+              { key: 'mature',   label: 'Mature',     Icon: TreePine, cls: 'bg-primary-50 text-primary-700 border-primary-200' },
             ]
             return (
               <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {STAGES.map(s => (
-                  <div key={s.key} className={`rounded-xl border p-3 text-center ${s.cls}`}>
-                    <p className="text-2xl mb-1">{s.icon}</p>
-                    <p className="text-xl font-bold tabular-nums">{countFor(s.key).toLocaleString()}</p>
-                    <p className="text-xs font-medium mt-0.5">{s.label}</p>
+                {STAGES.map(({ key, label, Icon, cls }) => (
+                  <div key={key} className={`rounded-xl border p-3 text-center ${cls}`}>
+                    <div className="flex justify-center mb-1.5">
+                      <Icon className="w-6 h-6" />
+                    </div>
+                    <p className="text-xl font-bold tabular-nums">{countFor(key).toLocaleString()}</p>
+                    <p className="text-xs font-medium mt-0.5">{label}</p>
                   </div>
                 ))}
               </div>

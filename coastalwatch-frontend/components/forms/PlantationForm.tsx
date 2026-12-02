@@ -8,7 +8,7 @@ import { submitPlantationRecord, fetchSpecies } from '@/lib/mangrove-api'
 import type { RestorationSite, MangroveSpecies } from '@/lib/types'
 import { enqueueDraft, isNetworkError } from '@/lib/offline-queue'
 import { SEEDLING_SOURCES } from '@/lib/constants'
-import { MapPin, Loader2, CheckCircle2 } from 'lucide-react'
+import { MapPin, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react'
 import PhotoCapture from '@/components/ui/PhotoCapture'
 
 // Fallback list used only if the species reference API is unreachable.
@@ -196,7 +196,7 @@ export default function PlantationForm({ sites, onSuccess }: Props) {
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       {toastMsg && (
         <div className={`p-3 rounded-xl text-sm flex items-start gap-2 ${toastMsg.type === 'success' ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
-          {toastMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" /> : '⚠️'}
+          {toastMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" /> : <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />}
           {toastMsg.msg}
         </div>
       )}
@@ -272,7 +272,9 @@ export default function PlantationForm({ sites, onSuccess }: Props) {
             <span className="text-xs text-gray-400 animate-pulse">Requesting device location…</span>
           )}
           {gpsStatus === 'ok' && (
-            <span className="text-xs text-green-600 font-medium">Location auto-filled ✓</span>
+            <span className="text-xs text-green-600 font-medium inline-flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Location auto-filled
+            </span>
           )}
         </div>
         {gpsError && <p className="err-msg mb-2">{gpsError}</p>}

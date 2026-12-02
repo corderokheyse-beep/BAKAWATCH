@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import SidebarLayout from '@/components/layout/SidebarLayout'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { useAuth } from '@/lib/auth-context'
 import {
   fetchSeedlings, fetchSites, fetchSeedlingSummary, fetchSpecies, fetchNurseries,
@@ -518,7 +519,20 @@ export default function SeedlingsPage() {
 
   return (
     <SidebarLayout title="Inventory" subtitle="Track seedlings from nursery to planting site">
-      <div className="page-container space-y-6">
+      <div className="page-container space-y-5">
+
+        <PageHeroBanner
+          badge="NURSERY & SEEDLING INVENTORY"
+          badgeIcon={Sprout}
+          watermarkIcon={Sprout}
+          title="Seedling Inventory"
+          subtitle="Track mangrove propagules and seedlings from nursery stock to restoration site release."
+          pills={[
+            { icon: ArrowDownCircle, label: `${totalReceived.toLocaleString()} received` },
+            { icon: ArrowUpCircle, label: `${totalPlanted.toLocaleString()} planted` },
+            { icon: Sprout, label: `${totalRemaining.toLocaleString()} remaining` },
+          ]}
+        />
 
         {/* Summary cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

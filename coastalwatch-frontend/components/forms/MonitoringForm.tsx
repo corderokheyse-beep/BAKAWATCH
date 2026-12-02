@@ -8,7 +8,7 @@ import Link from 'next/link'
 import { submitMonitoringRecord } from '@/lib/mangrove-api'
 import type { PlantationRecord } from '@/lib/types'
 import { enqueueDraft, isNetworkError } from '@/lib/offline-queue'
-import { MapPin, Loader2, CheckCircle2, ClipboardList } from 'lucide-react'
+import { MapPin, Loader2, CheckCircle2, ClipboardList, AlertTriangle } from 'lucide-react'
 import PhotoCapture from '@/components/ui/PhotoCapture'
 
 const schema = z.object({
@@ -126,7 +126,7 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
       {toastMsg && (
         <div className={`p-3 rounded-xl text-sm flex items-start gap-2 ${toastMsg.type === 'success' ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
-          {toastMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" /> : '⚠️'}
+          {toastMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" /> : <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />}
           {toastMsg.msg}
         </div>
       )}
@@ -187,17 +187,17 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
         <div>
           <label className="label">Survival Status *</label>
           <select className="input" {...register('survival_status')}>
-            <option value="alive">✅ Alive</option>
-            <option value="dead">❌ Dead</option>
+            <option value="alive">Alive</option>
+            <option value="dead">Dead</option>
           </select>
         </div>
         <div>
           <label className="label">Growth Stage *</label>
           <select className="input" {...register('growth_stage')}>
-            <option value="seedling">🌱 Seedling</option>
-            <option value="sapling">🌿 Sapling</option>
-            <option value="juvenile">🌳 Juvenile</option>
-            <option value="mature">🌲 Mature</option>
+            <option value="seedling">Seedling</option>
+            <option value="sapling">Sapling</option>
+            <option value="juvenile">Juvenile</option>
+            <option value="mature">Mature</option>
           </select>
         </div>
       </div>
@@ -221,7 +221,7 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
               <><MapPin className="w-4 h-4" /> Re-capture GPS</>
             )}
           </button>
-          {gpsStatus === 'ok' && <span className="text-xs text-green-600 font-medium">Location auto-filled ✓</span>}
+          {gpsStatus === 'ok' && <span className="text-xs text-green-600 font-medium inline-flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Location auto-filled</span>}
         </div>
         {gpsError && <p className="err-msg mb-2">{gpsError}</p>}
         <div className="grid grid-cols-2 gap-2">
