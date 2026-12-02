@@ -19,19 +19,23 @@ export async function requestAndRegisterToken(
   try {
     if (typeof window === 'undefined') return
     const permission = await Notification.requestPermission()
-    if (permission !== 'granted') return
+    if (permission !== 'granted') {
+      console.warn('FCM: notification permission denied')
+      return
+    }
 
     const messaging = getMessagingInstance()
     if (!messaging) return
 
     const serviceWorkerRegistration = await navigator.serviceWorker.ready
+
     const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY
-    const token = await getToken(
-      messaging,
-      vapidKey
-        ? { vapidKey, serviceWorkerRegistration }
-        : { serviceWorkerRegistration }
-    )
+    if (!vapidKey) {
+      console.debug('FCM: NEXT_PUBLIC_FIREBASE_VAPID_KEY not set — push token registration skipped')
+      return
+    }
+
+    const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration })
     if (!token) return
 
     await fetch(`${apiBaseUrl}/auth/fcm-token`, {
@@ -42,6 +46,7 @@ export async function requestAndRegisterToken(
       },
       body: JSON.stringify({ fcm_token: token }),
     })
+    console.info('FCM: push token registered successfully')
   } catch (err) {
     // Push is non-critical — log silently, never throw.
     console.debug('[FCM] token registration skipped:', err)

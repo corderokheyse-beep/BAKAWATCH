@@ -13,6 +13,7 @@ class MonitoringRecord extends Model
         'plantation_record_id', 'submitted_by', 'monitoring_date',
         'height_cm', 'diameter_cm', 'survival_status', 'growth_stage',
         'disease_observation', 'latitude', 'longitude', 'client_key',
+        'before_photo_url', 'before_photo_public_id',
     ];
 
     protected $casts = [

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\PushTestController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\ArticleController;
@@ -169,6 +170,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me',              [AuthController::class, 'me']);
     Route::put('/auth/profile',         [AuthController::class, 'updateProfile']);
     Route::post('/auth/fcm-token',      [AuthController::class, 'updateFcmToken']);
+
+    // Push notification test
+    Route::post('/push/test', [PushTestController::class, 'send'])->middleware('role:menro,admin,staff');
 
     // Reports
     Route::post('/reports',             [ReportController::class, 'store']);

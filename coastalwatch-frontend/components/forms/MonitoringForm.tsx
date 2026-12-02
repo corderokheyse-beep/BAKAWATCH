@@ -4,10 +4,12 @@ import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import Link from 'next/link'
 import { submitMonitoringRecord } from '@/lib/mangrove-api'
 import type { PlantationRecord } from '@/lib/types'
 import { enqueueDraft, isNetworkError } from '@/lib/offline-queue'
 import { MapPin, Loader2, CheckCircle2, ClipboardList } from 'lucide-react'
+import PhotoCapture from '@/components/ui/PhotoCapture'
 
 const schema = z.object({
   plantation_record_id: z.number({
@@ -37,6 +39,8 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
   const [gpsError, setGpsError]     = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [toastMsg, setToastMsg]     = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
+  const [beforePhoto, setBeforePhoto]           = useState<File | null>(null)
+  const [beforePhotoPreview, setBeforePhotoPreview] = useState<string | null>(null)
 
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -91,7 +95,7 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
     setSubmitting(true)
     setToastMsg(null)
     try {
-      await submitMonitoringRecord(values)
+      await submitMonitoringRecord(values, beforePhoto)
       setToastMsg({ type: 'success', msg: 'Monitoring record submitted!' })
       onSuccess(values.plantation_record_id)
     } catch (err: any) {
@@ -100,6 +104,8 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
         Object.entries(values).forEach(([k, v]) => {
           if (v !== undefined && v !== null && v !== '') fields[k] = String(v)
         })
+        // Photo is not included in the offline queue (binary files cannot be
+        // reliably serialised to the queue store; it will be omitted on sync).
         try {
           await enqueueDraft({ kind: 'monitoring', endpoint: '/monitoring-records', fields })
           setToastMsg({ type: 'success', msg: 'No connection — saved as a local draft. It will sync automatically when online. (Not yet verified.)' })
@@ -138,6 +144,15 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
           ))}
         </select>
         {errors.plantation_record_id && <p className="err-msg">{errors.plantation_record_id.message}</p>}
+        {plantationRecords.length === 0 && (
+          <div className="mt-3 p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
+            <p className="font-semibold mb-2">No plantation records found.</p>
+            <p className="mb-3">Submit a Plantation Record first before logging a monitoring check-in.</p>
+            <Link href="/plantation/new" className="btn-primary text-xs inline-flex">
+              Submit a Plantation Record
+            </Link>
+          </div>
+        )}
         {selectedPlantationId > 0 && (
           <a
             href={`/plantation/${selectedPlantationId}`}
@@ -219,6 +234,23 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
             {errors.longitude && <p className="err-msg">{errors.longitude.message}</p>}
           </div>
         </div>
+      </div>
+
+      {/* Before-capture photo */}
+      <div>
+        <label className="label">BEFORE CAPTURE PHOTO (Optional)</label>
+        <p className="text-xs text-gray-500 mb-3">Capture or upload a photo of the current condition before the monitoring visit.</p>
+        <PhotoCapture
+          onPhoto={(file) => {
+            setBeforePhoto(file)
+            setBeforePhotoPreview(URL.createObjectURL(file))
+          }}
+          onClear={() => { setBeforePhoto(null); setBeforePhotoPreview(null) }}
+          preview={beforePhotoPreview}
+          multiple={false}
+          hint="Take or upload a before-capture photo"
+          maxMB={10}
+        />
       </div>
 
       <button type="submit" disabled={submitting} className="btn-primary w-full justify-center gap-2">

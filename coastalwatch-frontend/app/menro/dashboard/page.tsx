@@ -21,7 +21,7 @@ import {
   Leaf, FileText, ChevronRight,
   MapPin, CalendarDays, ClipboardCheck,
   CheckCircle, XCircle, Clock, Plus,
-  AlertTriangle, Users, Sparkles, Sprout, Inbox, Search, Trash2,
+  AlertTriangle, Users, Sparkles, Sprout, Inbox, Search, Trash2, Bell,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -59,6 +59,7 @@ export default function MenroDashboardPage() {
   const [reviewing, setReviewing]           = useState<number | null>(null)
   const [reportToDelete, setReportToDelete] = useState<{ id: number; title: string } | null>(null)
   const [deletingReport, setDeletingReport] = useState(false)
+  const [testingPush, setTestingPush]       = useState<boolean>(false)
 
   useEffect(() => {
     if (authLoading) return
@@ -246,6 +247,25 @@ export default function MenroDashboardPage() {
               <Plus className="w-4 h-4 transition-transform duration-200 group-hover:rotate-90" />
               New Event
             </Link>
+            <button
+              type="button"
+              disabled={testingPush}
+              onClick={async () => {
+                setTestingPush(true)
+                try {
+                  await api.post('/push/test')
+                  toast.success('Test push sent successfully.')
+                } catch {
+                  toast.error('Failed to send test push. Check FIREBASE_CREDENTIALS config.')
+                } finally {
+                  setTestingPush(false)
+                }
+              }}
+              className="btn-secondary text-sm inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Bell className="w-4 h-4" />
+              {testingPush ? 'Sending…' : 'Test Push'}
+            </button>
           </div>
         </div>
 

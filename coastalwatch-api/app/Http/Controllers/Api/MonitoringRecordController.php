@@ -7,12 +7,15 @@ use App\Models\ActivityLog;
 use App\Models\MonitoringRecord;
 use App\Models\PlantationRecord;
 use App\Models\RestorationSite;
+use App\Services\CloudinaryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class MonitoringRecordController extends Controller
 {
+    public function __construct(private CloudinaryService $cloudinary) {}
+
     /** field_worker — own submitted monitoring records */
     public function mine(Request $request): JsonResponse
     {
@@ -38,6 +41,7 @@ class MonitoringRecordController extends Controller
             'latitude'             => 'required|numeric|between:-90,90',
             'longitude'            => 'required|numeric|between:-180,180',
             'client_key'           => 'nullable|uuid',
+            'before_photo'         => 'nullable|file|mimetypes:image/jpeg,image/png,image/webp,image/heic,image/heif|max:10240',
         ]);
 
         // Idempotency: an offline draft re-synced with the same key returns the
@@ -46,6 +50,19 @@ class MonitoringRecordController extends Controller
             $existing = MonitoringRecord::where('client_key', $validated['client_key'])->first();
             if ($existing) {
                 return response()->json(array_merge($existing->toArray(), ['duplicate' => true]), 200);
+            }
+        }
+
+        // Optional before-photo upload
+        $beforePhotoUrl      = null;
+        $beforePhotoPublicId = null;
+        if ($request->hasFile('before_photo') && $request->file('before_photo')->isValid()) {
+            try {
+                $result = $this->cloudinary->upload($request->file('before_photo'), 'monitoring-records');
+                $beforePhotoUrl      = $result['secure_url'] ?? null;
+                $beforePhotoPublicId = $result['public_id']  ?? null;
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Monitoring before_photo upload skipped: ' . $e->getMessage());
             }
         }
 
@@ -61,6 +78,8 @@ class MonitoringRecordController extends Controller
             'latitude'             => $validated['latitude'],
             'longitude'            => $validated['longitude'],
             'client_key'           => $validated['client_key'] ?? null,
+            'before_photo_url'     => $beforePhotoUrl,
+            'before_photo_public_id' => $beforePhotoPublicId,
         ]);
 
         // Store PostGIS point (skip on SQLite — test environment)

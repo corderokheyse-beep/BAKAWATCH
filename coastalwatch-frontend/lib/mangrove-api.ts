@@ -74,8 +74,16 @@ export const fetchSitePlantationRecords = (siteId: number) =>
   api.get<PlantationRecord[]>(`/sites/${siteId}/plantation-records`).then(r => r.data)
 
 // ─── Monitoring Records ───────────────────────────────────────────────────────
-export const submitMonitoringRecord = (data: object) =>
-  api.post<MonitoringRecord>('/monitoring-records', data).then(r => r.data)
+export const submitMonitoringRecord = (data: object, beforePhoto?: File | null) => {
+  const formData = new FormData()
+  Object.entries(data).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') formData.append(k, String(v))
+  })
+  if (beforePhoto) formData.append('before_photo', beforePhoto)
+  return api.post<MonitoringRecord>('/monitoring-records', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  }).then(r => r.data)
+}
 
 export const fetchMyMonitoringRecords = () =>
   api.get<MonitoringRecord[]>('/monitoring-records/mine').then(r => toArray<MonitoringRecord>(r.data))

@@ -2,29 +2,99 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Firebase Cloud Messaging (FCM) v1 HTTP API service.
  *
- * Uses the free FCM HTTP v1 API — no billing required.
- * Setup: create a Firebase project at console.firebase.google.com,
- * download the service account JSON, and set FCM_SERVICE_ACCOUNT_JSON
- * (or FCM_SERVER_KEY for legacy API) in .env.
- *
- * For simplicity this uses the legacy FCM HTTP API which only needs
- * the Server Key (free, no OAuth required). Upgrade to v1 API for production.
+ * Authentication uses a service account JSON file (OAuth2 / JWT flow).
+ * Set FIREBASE_CREDENTIALS in .env to the absolute path of the service
+ * account JSON file downloaded from the Firebase console.
  */
 class FcmService
 {
-    private string $serverKey;
-    private string $fcmUrl = 'https://fcm.googleapis.com/fcm/send';
+    private string $projectId = 'bakawatch-9b315';
+    private string $fcmEndpoint;
 
     public function __construct()
     {
-        $this->serverKey = config('services.fcm.server_key', '');
+        $this->fcmEndpoint = "https://fcm.googleapis.com/v1/projects/{$this->projectId}/messages:send";
     }
+
+    // ── OAuth2 ──────────────────────────────────────────────────────────────
+
+    /**
+     * Obtain a valid OAuth2 access token, cached for 50 minutes.
+     */
+    private function getAccessToken(): ?string
+    {
+        return Cache::remember('fcm_oauth_token', 3000, function () {
+            $credPath = env('FIREBASE_CREDENTIALS', '');
+            if (empty($credPath) || ! file_exists($credPath)) {
+                Log::warning('[FCM] FIREBASE_CREDENTIALS not set or file does not exist: ' . $credPath);
+                return null;
+            }
+
+            $creds = json_decode(file_get_contents($credPath), true);
+            if (! $creds) {
+                Log::warning('[FCM] FIREBASE_CREDENTIALS file is not valid JSON.');
+                return null;
+            }
+
+            $clientEmail = $creds['client_email'] ?? '';
+            $privateKey  = $creds['private_key']  ?? '';
+            $tokenUri    = $creds['token_uri']     ?? 'https://oauth2.googleapis.com/token';
+            $scope       = 'https://www.googleapis.com/auth/firebase.messaging';
+
+            if (empty($clientEmail) || empty($privateKey)) {
+                Log::warning('[FCM] Service account JSON is missing client_email or private_key.');
+                return null;
+            }
+
+            // Build JWT: header.claims
+            $now    = time();
+            $header = $this->base64url(json_encode(['alg' => 'RS256', 'typ' => 'JWT']));
+            $claims = $this->base64url(json_encode([
+                'iss'   => $clientEmail,
+                'scope' => $scope,
+                'aud'   => $tokenUri,
+                'iat'   => $now,
+                'exp'   => $now + 3600,
+            ]));
+
+            $signingInput = "{$header}.{$claims}";
+            $signature    = '';
+
+            if (! openssl_sign($signingInput, $signature, $privateKey, OPENSSL_ALGO_SHA256)) {
+                Log::warning('[FCM] Failed to sign JWT: ' . openssl_error_string());
+                return null;
+            }
+
+            $jwt = "{$signingInput}." . $this->base64url($signature);
+
+            // Exchange JWT for access token
+            $response = Http::asForm()->post($tokenUri, [
+                'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+                'assertion'  => $jwt,
+            ]);
+
+            if (! $response->successful()) {
+                Log::warning('[FCM] Token exchange failed: ' . $response->body());
+                return null;
+            }
+
+            return $response->json('access_token');
+        });
+    }
+
+    private function base64url(string $data): string
+    {
+        return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+    }
+
+    // ── Public API ──────────────────────────────────────────────────────────
 
     /**
      * Send a push notification to a single device.
@@ -32,32 +102,38 @@ class FcmService
      * @param  string  $token   FCM registration token
      * @param  string  $title   Notification title
      * @param  string  $body    Notification body
-     * @param  array   $data    Optional key-value data payload
+     * @param  array   $data    Optional key-value data payload (string values only)
      */
     public function sendToDevice(string $token, string $title, string $body, array $data = []): bool
     {
-        if (empty($this->serverKey)) {
-            Log::info('[FCM] Server key not configured — skipping push notification.');
-            return false;
-        }
-
         if (empty($token)) {
             return false;
         }
 
+        $accessToken = $this->getAccessToken();
+        if (! $accessToken) {
+            return false;
+        }
+
+        // FCM v1 requires all data values to be strings
+        $stringData = array_map('strval', $data);
+
         try {
             $response = Http::withHeaders([
-                'Authorization' => "key={$this->serverKey}",
+                'Authorization' => "Bearer {$accessToken}",
                 'Content-Type'  => 'application/json',
-            ])->post($this->fcmUrl, [
-                'to'           => $token,
-                'notification' => [
-                    'title' => $title,
-                    'body'  => $body,
-                    'sound' => 'default',
+            ])->post($this->fcmEndpoint, [
+                'message' => [
+                    'token'        => $token,
+                    'notification' => [
+                        'title' => $title,
+                        'body'  => $body,
+                    ],
+                    'data'    => $stringData,
+                    'android' => ['priority' => 'high'],
+                    'apns'    => ['headers' => ['apns-priority' => '10']],
+                    'webpush' => ['headers' => ['Urgency' => 'high']],
                 ],
-                'data'         => $data,
-                'priority'     => 'high',
             ]);
 
             if ($response->successful()) {
@@ -73,34 +149,21 @@ class FcmService
     }
 
     /**
-     * Send to multiple tokens (multicast).
+     * Send to multiple tokens — calls sendToDevice once per token.
      *
      * @param  string[]  $tokens
      */
     public function sendToMultiple(array $tokens, string $title, string $body, array $data = []): bool
     {
-        if (empty($this->serverKey) || empty($tokens)) return false;
+        if (empty($tokens)) return false;
 
-        try {
-            $response = Http::withHeaders([
-                'Authorization' => "key={$this->serverKey}",
-                'Content-Type'  => 'application/json',
-            ])->post($this->fcmUrl, [
-                'registration_ids' => array_values($tokens),
-                'notification'     => [
-                    'title' => $title,
-                    'body'  => $body,
-                    'sound' => 'default',
-                ],
-                'data'             => $data,
-                'priority'         => 'high',
-            ]);
-
-            return $response->successful();
-        } catch (\Exception $e) {
-            Log::error('[FCM] Multicast exception: ' . $e->getMessage());
-            return false;
+        $allOk = true;
+        foreach ($tokens as $token) {
+            if (! $this->sendToDevice($token, $title, $body, $data)) {
+                $allOk = false;
+            }
         }
+        return $allOk;
     }
 
     /**
@@ -153,14 +216,7 @@ class FcmService
      */
     public function notifyEventUpdate(\App\Models\PlantingEvent $event, string $message): void
     {
-        $tokens = \App\Models\User::whereHas('notifications', function ($q) use ($event) {
-            // Notify users registered for this event
-        })
-        ->whereNotNull('fcm_token')
-        ->pluck('fcm_token')
-        ->toArray();
-
-        // Fallback: notify all field_worker + volunteer
+        // Notify all field_worker + volunteer
         $tokens = \App\Models\User::whereIn('role', ['field_worker', 'volunteer'])
             ->whereNotNull('fcm_token')
             ->pluck('fcm_token')

@@ -149,11 +149,18 @@ class PlantationRecordController extends Controller
         return response()->json($payload, 201);
     }
 
-    /** field_worker / volunteer — own records */
+    /** field_worker / volunteer — own records + records from active sites */
     public function mine(Request $request): JsonResponse
     {
         $records = PlantationRecord::with('site:id,name')
-            ->where('submitted_by', $request->user()->id)
+            ->where(function($q) use ($request) {
+                $q->where('submitted_by', $request->user()->id)
+                  ->orWhereIn('restoration_site_id', function($sub) {
+                      $sub->select('id')
+                          ->from('restoration_sites')
+                          ->where('status', 'active');
+                  });
+            })
             ->orderBy('date_planted', 'desc')
             ->get();
 
