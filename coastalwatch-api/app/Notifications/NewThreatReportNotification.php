@@ -8,15 +8,13 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class NewThreatReportNotification extends Notification implements ShouldQueue
+class NewThreatReportNotification extends Notification
 {
-    use Queueable;
-
     public function __construct(public Report $report) {}
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        return ['database'];
     }
 
     public function toMail(object $notifiable): MailMessage

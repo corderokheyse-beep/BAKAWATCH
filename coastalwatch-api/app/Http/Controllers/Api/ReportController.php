@@ -201,18 +201,26 @@ class ReportController extends Controller
 
         ActivityLog::record('report.created', $report);
 
-        // Notify admins & send FCM push after HTTP response so slow external calls never time out submission.
+        // Notify admin, staff, and menro users immediately in the database bell
+        // so notifications never get stuck in an unworked queue table.
+        try {
+            $reviewers = \App\Models\User::whereIn('role', ['admin', 'staff', 'menro'])
+                ->where('is_active', true)
+                ->get();
+            foreach ($reviewers as $reviewer) {
+                $reviewer->notify(new NewThreatReportNotification($report));
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('In-app report notification failed: ' . $e->getMessage());
+        }
+
+        // Send FCM push after HTTP response so slow external calls never time out submission.
         $fcm = $this->fcm;
         dispatch(function () use ($report, $fcm) {
             try {
-                // Notify admin, staff, and menro users with in-app database notification
-                $reviewers = \App\Models\User::whereIn('role', ['admin', 'staff', 'menro'])->get();
-                foreach ($reviewers as $reviewer) {
-                    $reviewer->notify(new NewThreatReportNotification($report));
-                }
                 $fcm->notifyNewReport($report);
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Post-report notification dispatch failed: ' . $e->getMessage());
+                \Illuminate\Support\Facades\Log::warning('Post-report FCM push failed: ' . $e->getMessage());
             }
         })->afterResponse();
 

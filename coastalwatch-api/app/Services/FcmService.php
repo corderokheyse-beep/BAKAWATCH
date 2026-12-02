@@ -488,10 +488,15 @@ class FcmService
      */
     public function notifyNewReport(\App\Models\Report $report): void
     {
+        $location = trim((string) ($report->location_name ?? ''));
+        $body = $location !== ''
+            ? "{$report->title} — {$location}"
+            : $report->title;
+
         $this->notifyRoles(
             ['admin', 'staff', 'menro'],
             'New Threat Report',
-            "📍 {$report->title} — {$report->location_name}",
+            $body,
             ['type' => 'new_report', 'report_id' => (string) $report->id]
         );
     }
