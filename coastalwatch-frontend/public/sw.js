@@ -8,7 +8,7 @@
  *    IndexedDB draft queue in the app (lib/offline-queue.ts), not by the SW,
  *    so that submissions are only sent once connectivity is confirmed.
  */
-const CACHE = 'bakawatch-v2'
+const CACHE = 'bakawatch-v3'
 const SHELL = ['/', '/manifest.webmanifest', '/images/logo.png',
   '/images/pwa-192.png', '/images/pwa-512.png', '/images/pwa-maskable-512.png',
   '/images/apple-touch-icon.png']
@@ -72,27 +72,41 @@ self.addEventListener('push', function(event) {
   if (!event.data) return;
   let payload;
   try { payload = event.data.json(); } catch { payload = { notification: { title: 'BAKAWATCH', body: event.data.text() } }; }
-  const notification = payload.notification || payload.data || {};
-  const title = notification.title || 'BAKAWATCH';
+
+  // FCM v1 wraps in notification + data; legacy wraps in notification directly
+  const notification = payload.notification || {};
+  const data = payload.data || {};
+  const title = notification.title || data.title || 'BAKAWATCH';
+  const body  = notification.body  || data.body  || 'You have a new notification.';
+  const url   = notification.click_action || data.url || data.click_action || '/';
+
   const options = {
-    body: notification.body || 'You have a new notification.',
-    icon: '/images/bakawatch-logo.png',
-    badge: '/images/bakawatch-logo.png',
-    tag: notification.tag || 'bakawatch-push',
-    data: { url: notification.click_action || notification.url || '/' },
-    vibrate: [200, 100, 200],
+    body,
+    icon:              '/images/bakawatch-logo.png',
+    badge:             '/images/bakawatch-logo.png',
+    tag:               data.type || 'bakawatch-push',
+    data:              { url },
+    vibrate:           [300, 100, 300, 100, 300],
     requireInteraction: false,
+    silent:            false,          // explicitly NOT silent — triggers banner
+    renotify:          true,           // always alert even if same tag
+    actions: [
+      { action: 'view',    title: 'View' },
+      { action: 'dismiss', title: 'Dismiss' },
+    ],
   };
+
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', function(event) {
   event.notification.close();
+  if (event.action === 'dismiss') return;
   const url = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
       for (const client of clientList) {
-        if (client.url === url && 'focus' in client) return client.focus();
+        if ('focus' in client) return client.focus();
       }
       if (clients.openWindow) return clients.openWindow(url);
     })

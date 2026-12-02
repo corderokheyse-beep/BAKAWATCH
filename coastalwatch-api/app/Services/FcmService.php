@@ -343,9 +343,32 @@ class FcmService
                     'body'  => $body,
                 ],
                 'data'    => $stringData,
-                'android' => ['priority' => 'high'],
-                'apns'    => ['headers' => ['apns-priority' => '10']],
-                'webpush' => ['headers' => ['Urgency' => 'high']],
+                'android' => [
+                    'priority' => 'high',
+                    'notification' => [
+                        'channel_id'    => 'bakawatch_alerts',
+                        'priority'      => 'high',
+                        'default_sound' => true,
+                        'visibility'    => 'PUBLIC',
+                    ],
+                ],
+                'apns'    => [
+                    'headers' => ['apns-priority' => '10'],
+                    'payload' => ['aps' => ['sound' => 'default', 'badge' => 1]],
+                ],
+                'webpush' => [
+                    'headers' => ['Urgency' => 'high', 'TTL' => '86400'],
+                    'notification' => [
+                        'title'              => $title,
+                        'body'               => $body,
+                        'icon'               => '/images/bakawatch-logo.png',
+                        'badge'              => '/images/bakawatch-logo.png',
+                        'requireInteraction' => false,
+                        'silent'             => false,
+                        'vibrate'            => [300, 100, 300],
+                        'data'               => array_merge($stringData, ['url' => '/']),
+                    ],
+                ],
             ],
         ];
 
