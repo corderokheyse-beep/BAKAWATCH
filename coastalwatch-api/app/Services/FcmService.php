@@ -30,7 +30,7 @@ class FcmService
      */
     private function getAccessToken(): ?string
     {
-        return Cache::remember('fcm_oauth_token', 3000, function () {
+        return Cache::remember('fcm_oauth_token_v2', 3000, function () {
             $credPath = env('FIREBASE_CREDENTIALS', '');
             $credJson = env('FIREBASE_CREDENTIALS_JSON', '');
 
@@ -38,9 +38,15 @@ class FcmService
             // 1. FIREBASE_CREDENTIALS_JSON = raw JSON string (preferred for cloud deployments)
             // 2. FIREBASE_CREDENTIALS = absolute path to service-account JSON file (local dev)
             if (! empty($credJson)) {
+                // Render sometimes double-escapes newlines in env vars — fix that
+                $credJson = stripslashes($credJson);
                 $creds = json_decode($credJson, true);
                 if (! $creds) {
-                    Log::warning('[FCM] FIREBASE_CREDENTIALS_JSON is not valid JSON.');
+                    // Try once more with raw value in case stripslashes broke it
+                    $creds = json_decode(env('FIREBASE_CREDENTIALS_JSON', ''), true);
+                }
+                if (! $creds) {
+                    Log::warning('[FCM] FIREBASE_CREDENTIALS_JSON is not valid JSON. json_last_error: ' . json_last_error_msg());
                     return null;
                 }
             } elseif (! empty($credPath) && file_exists($credPath)) {
