@@ -104,7 +104,8 @@ export default function NewReportPage() {
   if (!user) return null
 
   // -- Image selection + instant ML species detection ----------------------------
-  async function analyzePhoto(file: File) {
+  async function analyzePhotos(files: File[]) {
+    if (!files.length) return
     const requestId = ++analysisRequest.current
     setMlResult(null)
     setMlError(false)
@@ -114,10 +115,14 @@ export default function NewReportPage() {
     setMlLoading(true)
     try {
       const form = new FormData()
-      form.append('image', file)
+      if (files.length === 1) {
+        form.append('image', files[0])
+      } else {
+        files.slice(0, 5).forEach(f => form.append('images[]', f))
+      }
       const { data } = await api.post('/reports/analyze-image', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 95000,
+        timeout: 120000,
       })
       const result: MLResult = {
         species:            data.species            ?? 'Unknown',
@@ -158,7 +163,7 @@ export default function NewReportPage() {
     const next = [...current, ...added]
     selectedPhotosRef.current = next
     setSelectedPhotos(next)
-    if (current.length === 0 && added.length) void analyzePhoto(added[0].file)
+    if (next.length) void analyzePhotos(next.map(p => p.file))
   }
 
   function removePhoto(index: number) {
@@ -169,16 +174,15 @@ export default function NewReportPage() {
     const next = current.filter((_, photoIndex) => photoIndex !== index)
     selectedPhotosRef.current = next
     setSelectedPhotos(next)
-    if (index === 0) {
-      if (next.length) void analyzePhoto(next[0].file)
-      else {
-        analysisRequest.current++
-        setMlResult(null)
-        setMlLoading(false)
-        setMlError(false)
-        setShowAllPredictions(false)
-        setManualSpecies('')
-      }
+    if (next.length) {
+      void analyzePhotos(next.map(p => p.file))
+    } else {
+      analysisRequest.current++
+      setMlResult(null)
+      setMlLoading(false)
+      setMlError(false)
+      setShowAllPredictions(false)
+      setManualSpecies('')
     }
   }
 
@@ -306,8 +310,8 @@ export default function NewReportPage() {
             <div>
               <h2 className="font-semibold text-gray-800">Photo & Species Detection</h2>
               <p className="text-xs text-gray-400 mt-0.5">
-                Upload a clear photo of the mangrove leaves or trunk. The system will analyze
-                the species from 6 dominant Philippine mangrove species.
+                Upload clear photos of the mangrove leaves, flowers, or trunk. The system will analyze
+                the species across 13 Philippine mangrove species.
               </p>
             </div>
 
@@ -318,7 +322,7 @@ export default function NewReportPage() {
               onClear={clearPhotos}
               preview={selectedPhotos[0]?.preview}
               multiple
-              hint="Upload up to 5 images — JPG, PNG, WebP, or HEIC, max 10MB each. The system analyzes the first image."
+              hint="Upload up to 5 images — JPG, PNG, WebP, or HEIC, max 10MB each. Uploading multiple angles improves accuracy."
               maxMB={10}
             />
             {selectedPhotos.length > 0 && (

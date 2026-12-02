@@ -20,7 +20,7 @@ const MapView = dynamic(() => import('@/components/map/MapView'), { ssr: false }
 // Confidence tier styling — same as the report form
 function confidenceTier(pct: number) {
   if (pct >= 80) return { color: 'text-green-700',  bg: 'bg-green-50',  border: 'border-green-200', label: 'High confidence' }
-  if (pct >= 55) return { color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200', label: 'Medium confidence' }
+  if (pct >= 60) return { color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200', label: 'Medium confidence' }
   return           { color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', label: 'Low confidence' }
 }
 
@@ -214,7 +214,7 @@ export default function ReportDetailPage() {
                       <Leaf className={cn('w-4 h-4', tier?.color ?? 'text-gray-400')} />
                     </div>
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">AI Species Detection</p>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Species Analysis</p>
                       {report.ml_analyzed && report.ml_species ? (
                         <p className={cn('text-sm font-bold italic', tier?.color ?? 'text-gray-700')}>
                           {report.ml_species}
@@ -251,8 +251,8 @@ export default function ReportDetailPage() {
                 {!report.ml_analyzed && (
                   <p className="text-xs text-gray-400">
                     {isStaff
-                      ? 'Click the refresh icon to run AI species detection on this image.'
-                      : 'AI analysis was not available when this report was submitted.'}
+                      ? 'Click the refresh icon to run species analysis on this image.'
+                      : 'Species analysis was not available when this report was submitted.'}
                   </p>
                 )}
               </div>

@@ -50,6 +50,47 @@ class MangroveMLService
     }
 
     /**
+     * Analyze one or more photos of the same mangrove specimen together.
+     * Falls back to single-image /predict if /predict-multi is unavailable.
+     *
+     * @param  UploadedFile[]  $images
+     */
+    public function analyzeMultiple(array $images): ?array
+    {
+        $images = array_values(array_filter($images, fn ($f) => $f instanceof UploadedFile));
+        if (empty($images)) {
+            return null;
+        }
+        if (count($images) === 1) {
+            return $this->analyze($images[0]);
+        }
+
+        try {
+            $request = Http::connectTimeout(10)->timeout(120);
+            foreach (array_slice($images, 0, 5) as $idx => $image) {
+                $request = $request->attach(
+                    'files',
+                    file_get_contents($image->getRealPath()),
+                    $image->getClientOriginalName() ?: "photo_{$idx}.jpg"
+                );
+            }
+
+            $response = $request->post("{$this->baseUrl}/predict-multi");
+            if ($response->successful()) {
+                return $response->json();
+            }
+
+            Log::warning('MangroveMLService: /predict-multi non-200 response, falling back to primary image', [
+                'status' => $response->status(),
+            ]);
+        } catch (\Exception $e) {
+            Log::warning('MangroveMLService: /predict-multi failed, falling back — ' . $e->getMessage());
+        }
+
+        return $this->analyze($images[0]);
+    }
+
+    /**
      * Check whether the ML service is reachable.
      */
     public function isAvailable(): bool

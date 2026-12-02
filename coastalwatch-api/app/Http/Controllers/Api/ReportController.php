@@ -142,10 +142,10 @@ class ReportController extends Controller
             ];
         }
 
-        // ── ML analysis — run on the uploaded image before saving ─────────────
+        // ── ML analysis — run on the uploaded image(s) before saving ──────────
         $mlData = [];
         if ($photos) {
-            $analysis = $this->ml->analyze($photos[0]);
+            $analysis = $this->ml->analyzeMultiple($photos);
             if ($analysis) {
                 // Store the model's actual top guess (predicted_species) even when
                 // it fell below the confidence threshold and reported "Uncertain".
@@ -541,18 +541,28 @@ class ReportController extends Controller
 
     /**
      * Instant image analysis — proxies to ML service without saving anything.
-     * Called by the frontend as soon as the user selects an image.
+     * Called by the frontend as soon as the user selects one or more images.
      */
     public function analyzeImage(Request $request): JsonResponse
     {
         $request->validate([
-            'image' => 'required|file|mimetypes:image/jpeg,image/png,image/webp,image/heic,image/heif|max:10240',
+            'image'    => 'required_without:images|file|mimetypes:image/jpeg,image/png,image/webp,image/heic,image/heif|max:10240',
+            'images'   => 'required_without:image|array|max:5',
+            'images.*' => 'file|mimetypes:image/jpeg,image/png,image/webp,image/heic,image/heif|max:10240',
         ], [
-            'image.mimetypes' => 'The photo must be a JPEG, PNG, WebP, or HEIC image.',
-            'image.max'       => 'The photo must be 10 MB or smaller.',
+            'image.mimetypes'    => 'The photo must be a JPEG, PNG, WebP, or HEIC image.',
+            'image.max'          => 'The photo must be 10 MB or smaller.',
+            'images.max'         => 'You can analyze up to 5 photos.',
+            'images.*.mimetypes' => 'Each photo must be a JPEG, PNG, WebP, or HEIC image.',
+            'images.*.max'       => 'Each photo must be 10 MB or smaller.',
         ]);
 
-        $result = $this->ml->analyze($request->file('image'));
+        $images = $request->file('images', []);
+        if (! $images && $request->hasFile('image')) {
+            $images = [$request->file('image')];
+        }
+
+        $result = $this->ml->analyzeMultiple($images);
 
         if (!$result) {
             return response()->json(['message' => 'ML service unavailable.'], 503);
@@ -635,7 +645,7 @@ class ReportController extends Controller
             $tmpPath = tempnam(sys_get_temp_dir(), 'mangrove_') . '.jpg';
             file_put_contents($tmpPath, $imageContents);
 
-            $response = \Illuminate\Support\Facades\Http::timeout(15)
+            $response = \Illuminate\Support\Facades\Http::timeout(90)
                 ->attach('file', file_get_contents($tmpPath), 'image.jpg')
                 ->post(config('services.ml.url', 'http://127.0.0.1:8001') . '/predict');
 
@@ -643,11 +653,16 @@ class ReportController extends Controller
 
             if ($response->successful()) {
                 $data = $response->json();
+                $topSpecies = $data['predicted_species'] ?? $data['species'] ?? 'Unknown';
                 $report->update([
-                    'ml_condition'  => $data['condition']  ?? 'Unknown',
-                    'ml_species'    => $data['species']    ?? 'Unknown',
-                    'ml_confidence' => round((float) ($data['confidence'] ?? 0), 2),
-                    'ml_analyzed'   => true,
+                    'ml_condition'       => $data['condition']  ?? 'Unknown',
+                    'ml_species'         => $topSpecies,
+                    'ml_confidence'      => round((float) ($data['confidence'] ?? 0), 2),
+                    'ml_analyzed'        => true,
+                    'ml_model_version'   => config('services.ml.model_version'),
+                    'ml_all_predictions' => isset($data['all_predictions'])
+                        ? json_encode($data['all_predictions'])
+                        : $report->ml_all_predictions,
                 ]);
 
                 return response()->json([

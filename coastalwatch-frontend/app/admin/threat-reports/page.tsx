@@ -76,7 +76,7 @@ function SpeciesVerification({ report, onUpdated }: { report: Report; onUpdated:
   }
 
   const statusBadge: Record<string, { label: string; cls: string }> = {
-    unverified: { label: 'Unverified AI guess', cls: 'bg-gray-100 text-gray-600' },
+    unverified: { label: 'Unverified prediction', cls: 'bg-gray-100 text-gray-600' },
     confirmed:  { label: 'Confirmed by reviewer', cls: 'bg-green-100 text-green-700' },
     corrected:  { label: 'Corrected by reviewer', cls: 'bg-amber-100 text-amber-700' },
     rejected:   { label: 'Rejected by reviewer', cls: 'bg-red-100 text-red-700' },
@@ -86,7 +86,7 @@ function SpeciesVerification({ report, onUpdated }: { report: Report; onUpdated:
     <div className="rounded-xl border border-purple-200 bg-purple-50/40 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="text-xs font-bold text-purple-700 uppercase tracking-wide flex items-center gap-1.5">
-          <Brain className="w-4 h-4" /> AI Species Classification
+          <Brain className="w-4 h-4" /> Species Analysis
         </p>
         <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full', statusBadge[vstatus].cls)}>
           {statusBadge[vstatus].label}
@@ -96,7 +96,7 @@ function SpeciesVerification({ report, onUpdated }: { report: Report; onUpdated:
       {/* AI prediction (never treated as confirmed) */}
       <div className="text-sm">
         <p className="text-gray-700">
-          <span className="text-gray-400">AI predicts:</span>{' '}
+          <span className="text-gray-400">Best match:</span>{' '}
           <span className="italic font-medium">{report.ml_species ?? 'Unknown'}</span>
           {confidence != null && <span className="text-gray-400"> · {confidence}% confidence</span>}
         </p>
@@ -104,7 +104,7 @@ function SpeciesVerification({ report, onUpdated }: { report: Report; onUpdated:
           <p className="text-[11px] text-gray-400 mt-0.5">Model: {report.ml_model_version}</p>
         )}
         <p className="text-[11px] text-amber-600 mt-1">
-          AI predictions are not confirmed identifications. A reviewer must verify the species.
+          Automated predictions are not confirmed identifications. A reviewer must verify the species.
         </p>
       </div>
 
@@ -120,7 +120,7 @@ function SpeciesVerification({ report, onUpdated }: { report: Report; onUpdated:
         <div className="text-sm rounded-lg bg-white border border-gray-100 px-3 py-2">
           <span className="text-gray-400">Verified species:</span>{' '}
           <span className="italic font-semibold text-gray-800">
-            {report.human_verified_species ?? (vstatus === 'rejected' ? '— (AI classification rejected)' : '—')}
+            {report.human_verified_species ?? (vstatus === 'rejected' ? '— (Classification rejected)' : '—')}
           </span>
           {report.verifier?.name && <span className="text-xs text-gray-400"> · by {report.verifier.name}</span>}
         </div>
@@ -131,7 +131,7 @@ function SpeciesVerification({ report, onUpdated }: { report: Report; onUpdated:
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => save('confirmed')} disabled={saving || !report.ml_species}
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50">
-            <Check className="w-3.5 h-3.5" /> Confirm AI
+            <Check className="w-3.5 h-3.5" /> Confirm
           </button>
           <button type="button" onClick={() => setMode('corrected')} disabled={saving}
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-50">

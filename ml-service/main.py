@@ -14,9 +14,10 @@ Endpoints:
 
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from typing import List
 import tensorflow as tf
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 import io
 import os
 import json
@@ -326,21 +327,94 @@ SPECIES_INFO = {
 
 # Below this top-1 probability the model is considered unsure. The API then
 # returns an "Uncertain" result so a weak guess is never shown as an answer.
-CONFIDENCE_THRESHOLD = 60.0
+CONFIDENCE_THRESHOLD = 65.0
 
-# ── Image preprocessing ────────────────────────────────────────────────────────
-def preprocess_image(image_bytes: bytes) -> np.ndarray:
-    """Resize to the model's detected input size and normalize appropriately.
-
-    If the model already contains a rescaling/preprocessing layer (EfficientNet),
-    we feed raw 0–255 pixels. Otherwise (old MobileNetV2) we divide by 255 here.
-    """
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    img = img.resize((INPUT_SIZE[1], INPUT_SIZE[0]), Image.LANCZOS)  # PIL wants (W, H)
+# ── Image preprocessing & Test-Time Augmentation (TTA) ─────────────────────────
+def _to_model_tensor(img: Image.Image) -> np.ndarray:
     arr = np.array(img, dtype=np.float32)
     if not MODEL_NORMALIZES:
         arr = arr / 255.0
-    return np.expand_dims(arr, axis=0)
+    return arr
+
+
+def preprocess_image(image_bytes: bytes) -> np.ndarray:
+    """Resize a single EXIF-corrected view to the model's expected input size."""
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
+    img = ImageOps.fit(img, (INPUT_SIZE[1], INPUT_SIZE[0]), method=Image.LANCZOS)
+    return np.expand_dims(_to_model_tensor(img), axis=0)
+
+
+def preprocess_tta(image_bytes: bytes) -> np.ndarray:
+    """Build 5 complementary EXIF-corrected views for accurate TTA inference:
+      1) Aspect-preserving center crop
+      2) Aspect-preserving padded full view (keeps tree/root proportions)
+      3) Horizontal flip of center crop
+      4) Tighter 80% center crop (isolates leaf/trunk detail from background)
+      5) Full-frame resize
+    """
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
+    target = (INPUT_SIZE[1], INPUT_SIZE[0])  # PIL expects (W, H)
+    w, h = img.size
+
+    v_fit = ImageOps.fit(img, target, method=Image.LANCZOS)
+    v_pad = ImageOps.pad(img, target, method=Image.LANCZOS, color=(128, 128, 128))
+    v_flip = v_fit.transpose(Image.FLIP_LEFT_RIGHT)
+
+    cw, ch = max(32, int(w * 0.80)), max(32, int(h * 0.80))
+    left, top = (w - cw) // 2, (h - ch) // 2
+    v_zoom = img.crop((left, top, left + cw, top + ch)).resize(target, Image.LANCZOS)
+    v_full = img.resize(target, Image.LANCZOS)
+
+    return np.stack([_to_model_tensor(v) for v in (v_fit, v_pad, v_flip, v_zoom, v_full)], axis=0)
+
+
+def _predict_probs(image_bytes: bytes) -> np.ndarray:
+    """Run TTA batch inference and return averaged class probabilities."""
+    batch = preprocess_tta(image_bytes)
+    view_probs = model.predict(batch, verbose=0)  # shape: (5, num_classes)
+    # Weight center/padded views slightly higher than stretched full-frame
+    weights = np.array([0.25, 0.25, 0.20, 0.20, 0.10], dtype=np.float32)[:, None]
+    avg = np.sum(view_probs * weights, axis=0)
+    total = float(np.sum(avg))
+    return avg / total if total > 0 else avg
+
+
+def _format_prediction(probs: np.ndarray, extra: dict | None = None) -> dict:
+    """Format probability vector into the API response contract."""
+    top_idx    = int(np.argmax(probs))
+    confidence = float(probs[top_idx]) * 100
+    species    = CLASS_LABELS[top_idx] if top_idx < len(CLASS_LABELS) else "Unknown"
+
+    ranked = sorted(
+        [
+            {
+                "species":     CLASS_LABELS[i] if i < len(CLASS_LABELS) else f"Class {i}",
+                "probability": round(float(probs[i]) * 100, 2),
+            }
+            for i in range(len(probs))
+        ],
+        key=lambda x: x["probability"],
+        reverse=True,
+    )
+
+    needs_verification = confidence < CONFIDENCE_THRESHOLD
+    info = SPECIES_INFO.get(species, {}) if not needs_verification else {}
+
+    payload = {
+        "species":            "Uncertain" if needs_verification else species,
+        "predicted_species":  species,
+        "local_name":         info.get("local_name",  "Unknown"),
+        "family":             info.get("family",      "Unknown"),
+        "description":        info.get("description", ""),
+        "confidence":         round(confidence, 2),
+        "needs_verification": needs_verification,
+        "threshold":          CONFIDENCE_THRESHOLD,
+        "condition":          "Unknown",
+        "all_predictions":    ranked,
+    }
+    if extra:
+        payload.update(extra)
+    return payload
 
 
 # ── Routes ─────────────────────────────────────────────────────────────────────
@@ -360,17 +434,7 @@ def health_check():
 @app.post("/predict")
 async def predict(file: UploadFile = File(...)):
     """
-    Classify a mangrove image by species.
-
-    Returns:
-    - species        : top predicted species (scientific name)
-    - local_name     : Philippine common name
-    - family         : plant family
-    - description    : brief ecological notes
-    - confidence     : confidence % for the top prediction (0–100)
-    - all_predictions: ranked list of all species with probabilities
-    - condition      : always "Unknown" — condition detection requires
-                       a separate model trained on health-labelled data
+    Classify a mangrove image by species using 5-view Test-Time Augmentation.
     """
     if model is None:
         raise HTTPException(status_code=503, detail="Model not loaded. Run train_model.py first.")
@@ -378,50 +442,51 @@ async def predict(file: UploadFile = File(...)):
     image_bytes = await file.read()
 
     try:
-        input_tensor = preprocess_image(image_bytes)
+        probs = _predict_probs(image_bytes)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid or unreadable image file.")
 
-    # Run inference — model outputs a single softmax vector (one head, species only)
-    probs = model.predict(input_tensor, verbose=0)[0]  # shape: (num_classes,)
+    return _format_prediction(probs)
 
-    # Top prediction
-    top_idx    = int(np.argmax(probs))
-    confidence = float(probs[top_idx]) * 100
-    species    = CLASS_LABELS[top_idx] if top_idx < len(CLASS_LABELS) else "Unknown"
 
-    # All predictions ranked
-    ranked = sorted(
-        [
-            {
-                "species":    CLASS_LABELS[i] if i < len(CLASS_LABELS) else f"Class {i}",
-                "probability": round(float(probs[i]) * 100, 2),
-            }
-            for i in range(len(probs))
-        ],
-        key=lambda x: x["probability"],
-        reverse=True,
-    )
+@app.post("/predict-multi")
+async def predict_multi(files: List[UploadFile] = File(...)):
+    """
+    Classify a mangrove observation from multiple uploaded photos (e.g., whole tree
+    plus leaf/bark close-ups). Combines TTA predictions weighted by per-photo
+    confidence so clear diagnostic angles outweigh ambiguous background shots.
+    """
+    if model is None:
+        raise HTTPException(status_code=503, detail="Model not loaded. Run train_model.py first.")
+    if not files:
+        raise HTTPException(status_code=400, detail="At least one image file is required.")
 
-    # Confidence floor: if the model isn't sure, don't present a species as an
-    # answer. The frontend uses needs_verification to prompt manual selection.
-    needs_verification = confidence < CONFIDENCE_THRESHOLD
+    per_image_probs = []
+    for f in files[:5]:
+        image_bytes = await f.read()
+        if not image_bytes:
+            continue
+        try:
+            per_image_probs.append(_predict_probs(image_bytes))
+        except Exception:
+            continue
 
-    # Species metadata (only when we're confident enough to name one).
-    info = SPECIES_INFO.get(species, {}) if not needs_verification else {}
+    if not per_image_probs:
+        raise HTTPException(status_code=400, detail="No valid or readable image files provided.")
 
-    return {
-        "species":            "Uncertain" if needs_verification else species,
-        "predicted_species":  species,                 # raw top guess (for reference)
-        "local_name":         info.get("local_name",  "Unknown"),
-        "family":             info.get("family",       "Unknown"),
-        "description":        info.get("description",  ""),
-        "confidence":         round(confidence, 2),
-        "needs_verification": needs_verification,
-        "threshold":          CONFIDENCE_THRESHOLD,
-        "condition":          "Unknown",   # reserved for future health model
-        "all_predictions":    ranked,
-    }
+    if len(per_image_probs) == 1:
+        combined = per_image_probs[0]
+    else:
+        # Weight each photo by its squared peak confidence so sharp close-ups
+        # dominate over blurry/wide shots while still pooling shared evidence.
+        stacked = np.stack(per_image_probs, axis=0)
+        peaks = np.max(stacked, axis=1)
+        weights = np.clip(peaks ** 2, 1e-4, None)
+        weights = weights / np.sum(weights)
+        combined = np.sum(stacked * weights[:, None], axis=0)
+        combined = combined / np.sum(combined)
+
+    return _format_prediction(combined, extra={"photos_analyzed": len(per_image_probs)})
 
 
 # ── Predictive Growth Analytics ────────────────────────────────────────────────
