@@ -131,6 +131,14 @@ Route::middleware('optional.auth')->get('/reports', [ReportController::class, 'i
 Route::middleware(['auth:sanctum', 'role:field_worker,volunteer,user,menro,staff,admin'])
     ->post('/reports/analyze-image', [ReportController::class, 'analyzeImage']);
 
+Route::middleware(['auth:sanctum'])->get('/reports/analyze-image/ping', function () {
+    try {
+        $url = rtrim(config('services.ml.url', 'https://bakawatch-ml-xgwt.onrender.com'), '/');
+        \Illuminate\Support\Facades\Http::connectTimeout(3)->timeout(5)->get("{$url}/");
+    } catch (\Throwable) {}
+    return response()->json(['ok' => true]);
+});
+
 // Authenticated: mangrove report generation (menro/staff/admin)
 Route::middleware(['auth:sanctum', 'role:menro,admin,staff'])->group(function () {
     Route::post('/reports/generate',                          [MangroveReportController::class, 'generate']);

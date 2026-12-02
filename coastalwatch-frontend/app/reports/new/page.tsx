@@ -88,6 +88,13 @@ export default function NewReportPage() {
       .catch(() => {})
   }, [])
 
+  // Wake up the ML service as soon as the page loads so it's ready when user uploads
+  useEffect(() => {
+    api.get('/reports/analyze-image/ping').catch(() => {
+      // Ignore errors — this is just a wake-up ping, not a real request
+    })
+  }, [])
+
   useEffect(() => () => {
     selectedPhotosRef.current.forEach(photo => URL.revokeObjectURL(photo.preview))
   }, [])
@@ -133,13 +140,25 @@ export default function NewReportPage() {
       try {
         response = await callAnalyze()
       } catch (firstErr: any) {
-        // 503 = ML service cold-starting on Render free tier — wait and retry once
+        // 503 = ML service cold-starting on Render free tier — wait and retry twice
         if (firstErr?.response?.status === 503) {
           setMlRetrying(true)
-          await new Promise(resolve => setTimeout(resolve, 8000))
-          setMlRetrying(false)
+          // Wait 20s for the ML service to fully wake up
+          await new Promise(resolve => setTimeout(resolve, 20000))
           if (requestId !== analysisRequest.current) return
-          response = await callAnalyze()
+          try {
+            response = await callAnalyze()
+          } catch (secondErr: any) {
+            if (secondErr?.response?.status === 503) {
+              // Wait another 15s and try one final time
+              await new Promise(resolve => setTimeout(resolve, 15000))
+              if (requestId !== analysisRequest.current) return
+              response = await callAnalyze()
+            } else {
+              throw secondErr
+            }
+          }
+          setMlRetrying(false)
         } else {
           throw firstErr
         }

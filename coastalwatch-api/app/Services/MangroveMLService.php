@@ -35,7 +35,7 @@ class MangroveMLService
         }
 
         try {
-            $response = Http::connectTimeout(10)->timeout($timeoutSeconds)
+            $response = Http::connectTimeout(30)->timeout($timeoutSeconds)
                 ->attach('file', file_get_contents($image->getRealPath()), $image->getClientOriginalName())
                 ->post("{$this->baseUrl}/predict");
 
