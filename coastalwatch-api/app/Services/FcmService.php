@@ -32,14 +32,25 @@ class FcmService
     {
         return Cache::remember('fcm_oauth_token', 3000, function () {
             $credPath = env('FIREBASE_CREDENTIALS', '');
-            if (empty($credPath) || ! file_exists($credPath)) {
-                Log::warning('[FCM] FIREBASE_CREDENTIALS not set or file does not exist: ' . $credPath);
-                return null;
-            }
+            $credJson = env('FIREBASE_CREDENTIALS_JSON', '');
 
-            $creds = json_decode(file_get_contents($credPath), true);
-            if (! $creds) {
-                Log::warning('[FCM] FIREBASE_CREDENTIALS file is not valid JSON.');
+            // Support two formats:
+            // 1. FIREBASE_CREDENTIALS_JSON = raw JSON string (preferred for cloud deployments)
+            // 2. FIREBASE_CREDENTIALS = absolute path to service-account JSON file (local dev)
+            if (! empty($credJson)) {
+                $creds = json_decode($credJson, true);
+                if (! $creds) {
+                    Log::warning('[FCM] FIREBASE_CREDENTIALS_JSON is not valid JSON.');
+                    return null;
+                }
+            } elseif (! empty($credPath) && file_exists($credPath)) {
+                $creds = json_decode(file_get_contents($credPath), true);
+                if (! $creds) {
+                    Log::warning('[FCM] FIREBASE_CREDENTIALS file is not valid JSON.');
+                    return null;
+                }
+            } else {
+                Log::warning('[FCM] No Firebase credentials configured. Set FIREBASE_CREDENTIALS_JSON (JSON string) or FIREBASE_CREDENTIALS (file path).');
                 return null;
             }
 
