@@ -473,6 +473,48 @@ class ReportController extends Controller
             foreach ($admins as $admin) $admin->notify(new \App\Notifications\ReportUpdateAddedNotification($report, $update));
         }
 
+        // FCM push — notify after HTTP response so the main request is never delayed
+        $reportId   = $report->id;
+        $reportTitle = $report->title;
+        $actorName   = $user->name;
+        $actorIsStaff = $isStaff;
+        $reportUserId = $report->user_id;
+        dispatch(function () use ($reportId, $reportTitle, $actorName, $actorIsStaff, $reportUserId) {
+            try {
+                $fcm = app(\App\Services\FcmService::class);
+                if ($actorIsStaff) {
+                    // Staff added an update — notify the report owner
+                    $token = \App\Models\User::where('id', $reportUserId)
+                        ->whereNotNull('fcm_token')
+                        ->value('fcm_token');
+                    if ($token) {
+                        $fcm->sendToDevice(
+                            $token,
+                            'Update on Your Report',
+                            "Staff added a note to '{$reportTitle}'",
+                            ['type' => 'report_update', 'report_id' => (string) $reportId]
+                        );
+                    }
+                } else {
+                    // User added an update — notify admin/staff/menro (excluding the submitter)
+                    $tokens = \App\Models\User::whereIn('role', ['admin', 'staff', 'menro'])
+                        ->whereNotNull('fcm_token')
+                        ->pluck('fcm_token')
+                        ->toArray();
+                    if (! empty($tokens)) {
+                        $fcm->sendToMultiple(
+                            $tokens,
+                            'Report Update',
+                            "{$actorName} added an update to '{$reportTitle}'",
+                            ['type' => 'report_update', 'report_id' => (string) $reportId]
+                        );
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM report update notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json([
             'message' => 'Monitoring update added.',
             'update'  => $update->load('updater:id,name'),

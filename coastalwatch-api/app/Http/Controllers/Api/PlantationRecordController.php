@@ -130,6 +130,31 @@ class PlantationRecordController extends Controller
 
         ActivityLog::record('plantation_record.created', $record, [], $record->toArray());
 
+        // FCM push alert for geo-flagged records — after HTTP response
+        if ($geoMismatch) {
+            $recordId = $record->id;
+            $workerName = $request->user()->name;
+            $siteName = $site->name;
+            dispatch(function () use ($recordId, $workerName, $siteName) {
+                try {
+                    $tokens = \App\Models\User::whereIn('role', ['menro', 'admin', 'staff'])
+                        ->whereNotNull('fcm_token')
+                        ->pluck('fcm_token')
+                        ->toArray();
+                    if (! empty($tokens)) {
+                        app(\App\Services\FcmService::class)->sendToMultiple(
+                            $tokens,
+                            '⚠️ Geo-Flagged Record',
+                            "{$workerName} submitted a planting record outside the designated boundary at {$siteName}. Review required.",
+                            ['type' => 'plantation_flagged', 'record_id' => (string) $recordId]
+                        );
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('FCM geo-flagged plantation notification failed: ' . $e->getMessage());
+                }
+            })->afterResponse();
+        }
+
         // Surface a boundary warning so the client can inform the field user
         // that the record was accepted but flagged for review.
         $warning = $geoMismatch

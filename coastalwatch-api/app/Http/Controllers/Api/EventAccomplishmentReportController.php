@@ -240,6 +240,33 @@ class EventAccomplishmentReportController extends Controller
 
         $admins = User::whereIn('role', ['menro', 'admin', 'staff'])->where('is_active', true)->get();
         Notification::send($admins, new \App\Notifications\EventAccomplishmentSubmittedNotification($record->load(['event', 'site', 'user'])));
+
+        // FCM push — after HTTP response
+        $recordId = $record->id;
+        $eventId = $plantingEvent->id;
+        $workerName = $user->name;
+        $evName = $plantingEvent->name;
+        $seedlingsCount = $record->seedlings_planted;
+        $volunteersCount = $record->volunteers_present;
+        dispatch(function () use ($recordId, $eventId, $workerName, $evName, $seedlingsCount, $volunteersCount) {
+            try {
+                $tokens = \App\Models\User::whereIn('role', ['menro', 'admin', 'staff'])
+                    ->whereNotNull('fcm_token')
+                    ->pluck('fcm_token')
+                    ->toArray();
+                if (! empty($tokens)) {
+                    app(\App\Services\FcmService::class)->sendToMultiple(
+                        $tokens,
+                        'Accomplishment Report',
+                        "{$workerName} submitted report for '{$evName}' — {$seedlingsCount} seedlings planted by {$volunteersCount} volunteers.",
+                        ['type' => 'event_accomplishment', 'report_id' => (string) $recordId, 'event_id' => (string) $eventId]
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM accomplishment report notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json(['message' => 'Accomplishment report submitted.', 'report' => $record->load(['event', 'site', 'species']), 'day_zero' => true], 201);
     }
 

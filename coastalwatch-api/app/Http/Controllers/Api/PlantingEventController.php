@@ -125,6 +125,29 @@ class PlantingEventController extends Controller
             $site = $plantingEvent->site;
             $admins = User::whereIn('role', ['menro', 'admin', 'staff'])->where('is_active', true)->get();
             Notification::send($admins, new \App\Notifications\VolunteerAttendanceConfirmedNotification($worker, $plantingEvent));
+
+            // FCM push — after HTTP response
+            $workerName = $worker->name;
+            $eventId = $plantingEvent->id;
+            $eventName = $plantingEvent->name;
+            dispatch(function () use ($workerName, $eventId, $eventName) {
+                try {
+                    $tokens = \App\Models\User::whereIn('role', ['menro', 'admin', 'staff'])
+                        ->whereNotNull('fcm_token')
+                        ->pluck('fcm_token')
+                        ->toArray();
+                    if (! empty($tokens)) {
+                        app(\App\Services\FcmService::class)->sendToMultiple(
+                            $tokens,
+                            'Attendance Confirmed',
+                            "{$workerName} confirmed attendance for '{$eventName}'.",
+                            ['type' => 'attendance_confirmed', 'event_id' => (string) $eventId]
+                        );
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('FCM attendance confirmation notification failed: ' . $e->getMessage());
+                }
+            })->afterResponse();
         }
         return response()->json(['confirmed' => true, 'confirmed_at' => $record->confirmed_at]);
     }
@@ -200,6 +223,31 @@ class PlantingEventController extends Controller
             ->get();
         Notification::send($recipients, new NewPlantingEventNotification($event));
 
+        // FCM push — after HTTP response
+        $eventId = $event->id;
+        $eventName = $event->name;
+        $eventDate = $event->scheduled_at->toDateString();
+        $eventLocation = $event->location_name ?? '';
+        dispatch(function () use ($eventId, $eventName, $eventDate, $eventLocation) {
+            try {
+                $tokens = \App\Models\User::whereIn('role', ['field_worker', 'volunteer', 'user'])
+                    ->whereNotNull('fcm_token')
+                    ->pluck('fcm_token')
+                    ->toArray();
+                if (! empty($tokens)) {
+                    $locationPart = $eventLocation ? " at {$eventLocation}" : '';
+                    app(\App\Services\FcmService::class)->sendToMultiple(
+                        $tokens,
+                        'New Planting Event',
+                        "'{$eventName}' on {$eventDate}{$locationPart} — Register now!",
+                        ['type' => 'new_event', 'event_id' => (string) $eventId]
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM new event notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json($event, 201);
     }
 
@@ -252,6 +300,28 @@ class PlantingEventController extends Controller
                     }
                 }
             }
+
+            // FCM push for cancellation — after HTTP response
+            if ($oldStatus !== 'cancelled') {
+                $eventId = $plantingEvent->id;
+                $eventName = $plantingEvent->name;
+                $eventDate = $plantingEvent->scheduled_at->toDateString();
+                dispatch(function () use ($eventId, $eventName, $eventDate, $registrations) {
+                    try {
+                        $tokens = $registrations->pluck('user.fcm_token')->filter()->unique()->toArray();
+                        if (! empty($tokens)) {
+                            app(\App\Services\FcmService::class)->sendToMultiple(
+                                $tokens,
+                                'Event Cancelled',
+                                "'{$eventName}' scheduled on {$eventDate} has been cancelled.",
+                                ['type' => 'event_cancelled', 'event_id' => (string) $eventId]
+                            );
+                        }
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('FCM event cancellation notification failed: ' . $e->getMessage());
+                    }
+                })->afterResponse();
+            }
         } elseif (!empty($changes)) {
             // Other meaningful changes — send update notification
             $updatedEvent = $plantingEvent->fresh();
@@ -260,6 +330,25 @@ class PlantingEventController extends Controller
                     $reg->user->notify(new EventUpdatedNotification($updatedEvent, $changes));
                 }
             }
+
+            // FCM push for updates — after HTTP response
+            $eventId = $plantingEvent->id;
+            $eventName = $plantingEvent->name;
+            dispatch(function () use ($eventId, $eventName, $registrations) {
+                try {
+                    $tokens = $registrations->pluck('user.fcm_token')->filter()->unique()->toArray();
+                    if (! empty($tokens)) {
+                        app(\App\Services\FcmService::class)->sendToMultiple(
+                            $tokens,
+                            'Event Updated',
+                            "'{$eventName}' details have been updated. Tap to view changes.",
+                            ['type' => 'event_update', 'event_id' => (string) $eventId]
+                        );
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('FCM event update notification failed: ' . $e->getMessage());
+                }
+            })->afterResponse();
         }
 
         return response()->json($plantingEvent->fresh());
@@ -370,6 +459,29 @@ class PlantingEventController extends Controller
                 ]);
             }
         }
+
+        // FCM push for deletion — after HTTP response
+        $eventId = $plantingEvent->id;
+        $eventName = $plantingEvent->name;
+        dispatch(function () use ($eventId, $eventName, $result) {
+            try {
+                // Collect FCM tokens from the notified users
+                $tokens = \App\Models\User::whereIn('id', \App\Models\EventRegistration::where('planting_event_id', $eventId)->whereNotNull('user_id')->pluck('user_id'))
+                    ->whereNotNull('fcm_token')
+                    ->pluck('fcm_token')
+                    ->toArray();
+                if (! empty($tokens)) {
+                    app(\App\Services\FcmService::class)->sendToMultiple(
+                        $tokens,
+                        'Event Removed',
+                        "'{$eventName}' has been removed.",
+                        ['type' => 'event_deleted', 'event_id' => (string) $eventId]
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM event deletion notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
 
         return response()->json([
             'message' => 'Event and linked request data deleted. Inventory movement history was retained.',
@@ -535,6 +647,41 @@ class PlantingEventController extends Controller
             \Illuminate\Support\Facades\Log::warning('Event registration notification failed: ' . $e->getMessage());
         }
 
+        // FCM push — after HTTP response
+        $eventId = $plantingEvent->id;
+        $eventName = $plantingEvent->name;
+        $userName = $validated['full_name'];
+        $userToken = $user?->fcm_token;
+        dispatch(function () use ($eventId, $eventName, $userName, $userToken) {
+            try {
+                $fcm = app(\App\Services\FcmService::class);
+                // Notify the registering user
+                if ($userToken) {
+                    $fcm->sendToDevice(
+                        $userToken,
+                        'Registration Received',
+                        "Your request to join '{$eventName}' is pending MENRO approval.",
+                        ['type' => 'registration_submitted', 'event_id' => (string) $eventId]
+                    );
+                }
+                // Notify menro/staff/admin
+                $tokens = \App\Models\User::whereIn('role', ['menro', 'staff', 'admin'])
+                    ->whereNotNull('fcm_token')
+                    ->pluck('fcm_token')
+                    ->toArray();
+                if (! empty($tokens)) {
+                    $fcm->sendToMultiple(
+                        $tokens,
+                        'New Registration',
+                        "{$userName} requested to join '{$eventName}'.",
+                        ['type' => 'registration_submitted', 'event_id' => (string) $eventId]
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM event registration notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json([
             'message'      => 'Your registration request has been submitted and is awaiting MENRO confirmation.',
             'registration' => $registration,
@@ -574,6 +721,36 @@ class PlantingEventController extends Controller
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Event registration review notification failed: ' . $e->getMessage());
         }
+
+        // FCM push — after HTTP response
+        $eventId = $plantingEvent->id;
+        $eventName = $plantingEvent->name;
+        $eventDate = $plantingEvent->scheduled_at->toDateString();
+        $regStatus = $validated['status'];
+        $userToken = $freshRegistration->user?->fcm_token;
+        dispatch(function () use ($eventId, $eventName, $eventDate, $regStatus, $userToken) {
+            try {
+                if ($userToken) {
+                    if ($regStatus === 'confirmed') {
+                        $title = 'Registration Confirmed ✅';
+                        $body  = "You're confirmed for '{$eventName}' on {$eventDate}!";
+                        $type  = 'registration_confirmed';
+                    } else {
+                        $title = 'Registration Update';
+                        $body  = "Your request for '{$eventName}' was not approved.";
+                        $type  = 'registration_rejected';
+                    }
+                    app(\App\Services\FcmService::class)->sendToDevice(
+                        $userToken,
+                        $title,
+                        $body,
+                        ['type' => $type, 'event_id' => (string) $eventId]
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM registration review notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
 
         return response()->json([
             'message'      => $validated['status'] === 'confirmed'

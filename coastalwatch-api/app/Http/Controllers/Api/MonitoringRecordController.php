@@ -99,6 +99,31 @@ class MonitoringRecordController extends Controller
                     'mortality_date' => $validated['monitoring_date'],
                     'status'         => 'dead',
                 ]);
+
+            // FCM push alert for dead seedlings — after HTTP response
+            $recordId = $record->id;
+            $workerName = $request->user()->name;
+            $plantationRecordId = $validated['plantation_record_id'];
+            dispatch(function () use ($recordId, $workerName, $plantationRecordId) {
+                try {
+                    $plantationRecord = \App\Models\PlantationRecord::with('site:id,name')->find($plantationRecordId);
+                    $siteName = $plantationRecord?->site?->name ?? 'unknown site';
+                    $tokens = \App\Models\User::whereIn('role', ['menro', 'admin', 'staff'])
+                        ->whereNotNull('fcm_token')
+                        ->pluck('fcm_token')
+                        ->toArray();
+                    if (! empty($tokens)) {
+                        app(\App\Services\FcmService::class)->sendToMultiple(
+                            $tokens,
+                            '⚠️ Seedling Mortality',
+                            "{$workerName} reported a dead seedling at {$siteName}. Please review.",
+                            ['type' => 'monitoring_alert', 'record_id' => (string) $recordId]
+                        );
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('FCM seedling mortality notification failed: ' . $e->getMessage());
+                }
+            })->afterResponse();
         }
 
         ActivityLog::record('monitoring_record.created', $record, [], $record->toArray());

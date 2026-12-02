@@ -53,6 +53,40 @@ class AnnouncementController extends Controller
             'author_id' => auth()->id(),
         ]));
 
+        // FCM push — after HTTP response
+        $announcementId = $announcement->id;
+        $annoTitle = $announcement->title;
+        $annoContent = $announcement->content;
+        $annoTargetRoles = $announcement->target_roles;
+        dispatch(function () use ($announcementId, $annoTitle, $annoContent, $annoTargetRoles) {
+            try {
+                $allRoles = ['admin', 'staff', 'menro', 'field_worker', 'volunteer', 'user'];
+                if (empty($annoTargetRoles)) {
+                    $roles = $allRoles;
+                } else {
+                    $roles = array_filter(array_map('trim', explode(',', $annoTargetRoles)));
+                    if (in_array('all', $roles)) {
+                        $roles = $allRoles;
+                    }
+                }
+                $tokens = \App\Models\User::whereIn('role', $roles)
+                    ->whereNotNull('fcm_token')
+                    ->pluck('fcm_token')
+                    ->toArray();
+                if (! empty($tokens)) {
+                    $body = mb_substr(strip_tags($annoContent), 0, 100);
+                    app(\App\Services\FcmService::class)->sendToMultiple(
+                        $tokens,
+                        $annoTitle,
+                        $body,
+                        ['type' => 'announcement', 'announcement_id' => (string) $announcementId]
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM announcement notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json([
             'message'      => 'Announcement created.',
             'announcement' => $announcement->load('author:id,name'),

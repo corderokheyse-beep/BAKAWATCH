@@ -66,6 +66,33 @@ class PlantationEventRequestController extends Controller
             ->where('is_active', true)->get();
         Notification::send($reviewers, new EventRequestSubmittedNotification($req));
 
+        // FCM push — after HTTP response
+        $reqId = $req->id;
+        $orgName = $req->organization_name;
+        $eventName = $req->event_name;
+        $preferredDate = $req->preferred_date;
+        dispatch(function () use ($reqId, $orgName, $eventName, $preferredDate) {
+            try {
+                $tokens = \App\Models\User::whereIn('role', ['menro', 'staff', 'admin'])
+                    ->whereNotNull('fcm_token')
+                    ->pluck('fcm_token')
+                    ->toArray();
+                if (! empty($tokens)) {
+                    $dateStr = $preferredDate instanceof \Carbon\Carbon
+                        ? $preferredDate->toDateString()
+                        : (string) $preferredDate;
+                    app(\App\Services\FcmService::class)->sendToMultiple(
+                        $tokens,
+                        'New Event Request',
+                        "{$orgName} submitted '{$eventName}' for {$dateStr}.",
+                        ['type' => 'event_request_submitted', 'request_id' => (string) $reqId]
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM event request submitted notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json([
             'message' => 'Your plantation event request has been submitted. The MENRO Admin will review it shortly.',
             'request' => $req,
@@ -434,6 +461,34 @@ class PlantationEventRequestController extends Controller
                 ->notify(new EventRequestStatusNotification($freshRequest));
         }
 
+        // FCM push to colleagues — after HTTP response
+        $reqId = $plantationEventRequest->id;
+        $reqOrgName = $plantationEventRequest->organization_name;
+        $reqEventName = $plantationEventRequest->event_name;
+        $reqStatus = $validated['status'];
+        $reviewerId = auth()->id();
+        $reviewerName = auth()->user()->name;
+        dispatch(function () use ($reqId, $reqOrgName, $reqEventName, $reqStatus, $reviewerId, $reviewerName) {
+            try {
+                $tokens = \App\Models\User::whereIn('role', ['menro', 'staff', 'admin'])
+                    ->where('id', '!=', $reviewerId)
+                    ->whereNotNull('fcm_token')
+                    ->pluck('fcm_token')
+                    ->toArray();
+                if (! empty($tokens)) {
+                    $statusLabel = ucfirst($reqStatus);
+                    app(\App\Services\FcmService::class)->sendToMultiple(
+                        $tokens,
+                        "Event Request {$statusLabel}",
+                        "'{$reqOrgName}' request was {$reqStatus} by {$reviewerName}.",
+                        ['type' => 'event_request_reviewed', 'request_id' => (string) $reqId]
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM event request reviewed notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json([
             'message'       => "Request {$validated['status']}." . ($createdEvent ? ' Event created and listed.' : ''),
             'request'       => $plantationEventRequest->fresh(['reviewer:id,name']),
@@ -492,6 +547,30 @@ class PlantationEventRequestController extends Controller
         $plantationEventRequest->update($validated);
         $reviewers = User::whereIn('role', ['menro', 'staff', 'admin'])->where('is_active', true)->get();
         Notification::send($reviewers, new EventRequestSubmittedNotification($plantationEventRequest->fresh(), true));
+
+        // FCM push — after HTTP response
+        $reqId = $plantationEventRequest->id;
+        $orgName = $plantationEventRequest->organization_name;
+        $eventName = $plantationEventRequest->event_name;
+        dispatch(function () use ($reqId, $orgName, $eventName) {
+            try {
+                $tokens = \App\Models\User::whereIn('role', ['menro', 'staff', 'admin'])
+                    ->whereNotNull('fcm_token')
+                    ->pluck('fcm_token')
+                    ->toArray();
+                if (! empty($tokens)) {
+                    app(\App\Services\FcmService::class)->sendToMultiple(
+                        $tokens,
+                        'Event Request Updated',
+                        "{$orgName} updated their request for '{$eventName}'.",
+                        ['type' => 'event_request_updated', 'request_id' => (string) $reqId]
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('FCM event request updated notification failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
+
         return response()->json(['message' => 'Request updated and MENRO has been notified.', 'request' => $plantationEventRequest->fresh()]);
     }
 
@@ -522,6 +601,29 @@ class PlantationEventRequestController extends Controller
                 $plantationEventRequest->update(['admin_notes' => $note]);
                 $reviewers = User::whereIn('role', ['menro', 'staff', 'admin'])->where('is_active', true)->get();
                 Notification::send($reviewers, new \App\Notifications\EventRequestCancelledNotification($plantationEventRequest->fresh(), $event));
+
+                // FCM push — after HTTP response
+                $reqId = $plantationEventRequest->id;
+                $orgName = $plantationEventRequest->organization_name;
+                $evName = $event->name;
+                dispatch(function () use ($reqId, $orgName, $evName) {
+                    try {
+                        $tokens = \App\Models\User::whereIn('role', ['menro', 'staff', 'admin'])
+                            ->whereNotNull('fcm_token')
+                            ->pluck('fcm_token')
+                            ->toArray();
+                        if (! empty($tokens)) {
+                            app(\App\Services\FcmService::class)->sendToMultiple(
+                                $tokens,
+                                'Event Request Cancelled',
+                                "{$orgName} cancelled their request for '{$evName}'.",
+                                ['type' => 'event_request_cancelled', 'request_id' => (string) $reqId]
+                            );
+                        }
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('FCM event request cancelled notification failed: ' . $e->getMessage());
+                    }
+                })->afterResponse();
             }
         }
         return response()->json(['message' => 'Event request cancelled.']);
