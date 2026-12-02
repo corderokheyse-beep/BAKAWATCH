@@ -256,7 +256,7 @@ class FcmService
         $jwt = "{$signingInput}." . $this->base64url($signature);
 
         try {
-            $response = Http::timeout(15)->asForm()->post($creds['token_uri'], [
+            $response = Http::timeout(8)->asForm()->post($creds['token_uri'], [
                 'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
                 'assertion'  => $jwt,
             ]);
@@ -350,16 +350,18 @@ class FcmService
         ];
 
         try {
-            $response = Http::timeout(15)->withHeaders([
+            $response = Http::timeout(5)->withHeaders([
                 'Authorization' => "Bearer {$accessToken}",
                 'Content-Type'  => 'application/json',
             ])->post($endpoint, $payload);
 
-            // Retry once with a fresh OAuth2 token if the cached token was rejected.
-            if ($response->status() === 401) {
+            // Retry once with a fresh OAuth2 token only when Google rejects our OAuth token
+            // (do not retry on THIRD_PARTY_AUTH_ERROR, which is a VAPID/browser push key mismatch).
+            $errCodeFirst = $response->json('error.details.0.errorCode');
+            if ($response->status() === 401 && $response->json('error.status') === 'UNAUTHENTICATED' && $errCodeFirst !== 'THIRD_PARTY_AUTH_ERROR') {
                 $freshToken = $this->getAccessToken($creds, true);
                 if ($freshToken) {
-                    $response = Http::timeout(15)->withHeaders([
+                    $response = Http::timeout(5)->withHeaders([
                         'Authorization' => "Bearer {$freshToken}",
                         'Content-Type'  => 'application/json',
                     ])->post($endpoint, $payload);
@@ -376,7 +378,11 @@ class FcmService
             $errMsg  = (string) ($response->json('error.message') ?? $response->body());
 
             $this->lastErrorCode = $errCode;
-            $this->lastError     = "FCM API error (HTTP {$response->status()} {$errCode}): {$errMsg}";
+            if ($errCode === 'THIRD_PARTY_AUTH_ERROR') {
+                $this->lastError = 'FCM API error (HTTP 401 THIRD_PARTY_AUTH_ERROR): Browser push service rejected VAPID auth. Verify NEXT_PUBLIC_FIREBASE_VAPID_KEY in Vercel matches Firebase Console -> Cloud Messaging -> Web Push certificates, then clear site data and reload.';
+            } else {
+                $this->lastError = "FCM API error (HTTP {$response->status()} {$errCode}): {$errMsg}";
+            }
             Log::warning('[FCM] Send failed (' . $response->status() . '): ' . $response->body());
 
             return false;

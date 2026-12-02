@@ -25,10 +25,10 @@ class MangroveMLService
      *
      * Returns null if the service is unavailable or the image cannot be analysed.
      */
-    public function analyze(UploadedFile $image): ?array
+    public function analyze(UploadedFile $image, int $timeoutSeconds = 45): ?array
     {
         try {
-            $response = Http::connectTimeout(10)->timeout(90)
+            $response = Http::connectTimeout(5)->timeout($timeoutSeconds)
                 ->attach('file', file_get_contents($image->getRealPath()), $image->getClientOriginalName())
                 ->post("{$this->baseUrl}/predict");
 
@@ -51,22 +51,22 @@ class MangroveMLService
 
     /**
      * Analyze one or more photos of the same mangrove specimen together.
-     * Falls back to single-image /predict if /predict-multi is unavailable.
+     * Falls back to single-image /predict only if /predict-multi is unsupported (404/405/501).
      *
      * @param  UploadedFile[]  $images
      */
-    public function analyzeMultiple(array $images): ?array
+    public function analyzeMultiple(array $images, int $timeoutSeconds = 45): ?array
     {
         $images = array_values(array_filter($images, fn ($f) => $f instanceof UploadedFile));
         if (empty($images)) {
             return null;
         }
         if (count($images) === 1) {
-            return $this->analyze($images[0]);
+            return $this->analyze($images[0], $timeoutSeconds);
         }
 
         try {
-            $request = Http::connectTimeout(10)->timeout(120);
+            $request = Http::connectTimeout(5)->timeout($timeoutSeconds);
             foreach (array_slice($images, 0, 5) as $idx => $image) {
                 $request = $request->attach(
                     'files',
@@ -80,14 +80,21 @@ class MangroveMLService
                 return $response->json();
             }
 
-            Log::warning('MangroveMLService: /predict-multi non-200 response, falling back to primary image', [
+            Log::warning('MangroveMLService: /predict-multi non-200 response', [
                 'status' => $response->status(),
             ]);
-        } catch (\Exception $e) {
-            Log::warning('MangroveMLService: /predict-multi failed, falling back — ' . $e->getMessage());
-        }
 
-        return $this->analyze($images[0]);
+            // Only fall back to /predict if /predict-multi doesn't exist on the ML service.
+            if (in_array($response->status(), [404, 405, 501], true)) {
+                return $this->analyze($images[0], $timeoutSeconds);
+            }
+
+            return null;
+        } catch (\Exception $e) {
+            Log::warning('MangroveMLService: /predict-multi failed — ' . $e->getMessage());
+
+            return null;
+        }
     }
 
     /**

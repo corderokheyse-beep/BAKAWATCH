@@ -216,3 +216,33 @@ test('push debug endpoint reports config status and tests FCM send', function ()
         ->assertJsonPath('oauth_http_status', 200)
         ->assertJsonPath('fcm_send_status', 200);
 });
+
+test('push test does not retry OAuth on THIRD_PARTY_AUTH_ERROR and explains VAPID mismatch', function () {
+    $sa = generateTestServiceAccount();
+    config([
+        'services.firebase.credentials_json' => json_encode($sa),
+    ]);
+
+    Http::fake([
+        'oauth2.googleapis.com/token' => Http::response(['access_token' => 'test-oauth-token'], 200),
+        'fcm.googleapis.com/v1/projects/bakawatch-9b315/messages:send' => Http::response([
+            'error' => [
+                'code'    => 401,
+                'message' => 'Third party auth error.',
+                'status'  => 'UNAUTHENTICATED',
+                'details' => [
+                    ['@type' => 'type.googleapis.com/google.firebase.fcm.v1.FcmError', 'errorCode' => 'THIRD_PARTY_AUTH_ERROR'],
+                ],
+            ],
+        ], 401),
+    ]);
+
+    $menro = makeInMemoryUser('menro', 'edge-fcm-token');
+
+    $this->actingAs($menro)
+        ->postJson('/api/push/test')
+        ->assertStatus(500)
+        ->assertJsonPath('error_code', 'THIRD_PARTY_AUTH_ERROR');
+
+    Http::assertSentCount(2);
+});

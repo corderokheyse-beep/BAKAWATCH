@@ -212,6 +212,12 @@ export default function NewReportPage() {
       formData.append('latitude',  String(lat))
       formData.append('longitude', String(lng))
       selectedPhotos.forEach(photo => formData.append('photos[]', photo.file))
+      // Reuse already-completed ML analysis or skip blocking ML if /analyze-image failed/is still running.
+      if (mlResult) {
+        formData.append('ml_analysis', JSON.stringify(mlResult))
+      } else if (mlError || mlLoading) {
+        formData.append('skip_ml', '1')
+      }
       // The reporter's confirmed/overridden species (human-verified).
       if (manualSpecies) formData.append('human_verified_species', manualSpecies)
 

@@ -142,10 +142,18 @@ class ReportController extends Controller
             ];
         }
 
-        // ── ML analysis — run on the uploaded image(s) before saving ──────────
+        // ── ML analysis — reuse client's pre-analyzed result or run a short-timeout check ──
         $mlData = [];
-        if ($photos) {
-            $analysis = $this->ml->analyzeMultiple($photos);
+        $preAnalyzed = null;
+        if ($request->filled('ml_analysis')) {
+            $decoded = json_decode((string) $request->input('ml_analysis'), true);
+            if (is_array($decoded) && (! empty($decoded['species']) || ! empty($decoded['predicted_species']))) {
+                $preAnalyzed = $decoded;
+            }
+        }
+
+        if ($photos && ($preAnalyzed !== null || ! $request->boolean('skip_ml'))) {
+            $analysis = $preAnalyzed ?? $this->ml->analyzeMultiple($photos, 10);
             if ($analysis) {
                 // Store the model's actual top guess (predicted_species) even when
                 // it fell below the confidence threshold and reported "Uncertain".
@@ -193,14 +201,19 @@ class ReportController extends Controller
 
         ActivityLog::record('report.created', $report);
 
-        // Notify all admins about the new threat report
-        $admins = User::where('role', 'admin')->get();
-        foreach ($admins as $admin) {
-            $admin->notify(new NewThreatReportNotification($report));
-        }
-
-        // Push notification via FCM
-        $this->fcm->notifyNewReport($report);
+        // Notify admins & send FCM push after HTTP response so slow external calls never time out submission.
+        $fcm = $this->fcm;
+        dispatch(function () use ($report, $fcm) {
+            try {
+                $admins = User::where('role', 'admin')->get();
+                foreach ($admins as $admin) {
+                    $admin->notify(new NewThreatReportNotification($report));
+                }
+                $fcm->notifyNewReport($report);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Post-report notification dispatch failed: ' . $e->getMessage());
+            }
+        })->afterResponse();
 
         return response()->json([
             'message' => 'Report submitted successfully.',
