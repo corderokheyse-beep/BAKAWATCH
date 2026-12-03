@@ -182,7 +182,9 @@ class PlantationRecordController extends Controller
         $records = PlantationRecord::with([
                 'site:id,name',
                 'submitter:id,name',
-                'latestMonitoring:id,plantation_record_id,monitoring_date,survival_status,survived_count,dead_count,growth_stage',
+                'monitoringRecords' => fn ($q) => $q
+                    ->orderByDesc('monitoring_date')
+                    ->orderByDesc('id'),
             ])
             ->where(function($q) use ($request) {
                 $q->where('submitted_by', $request->user()->id)
@@ -193,7 +195,13 @@ class PlantationRecordController extends Controller
                   });
             })
             ->orderBy('date_planted', 'desc')
-            ->get();
+            ->get()
+            ->map(function ($record) {
+                $data = $record->toArray();
+                $data['latest_monitoring'] = $record->monitoringRecords->first()?->toArray();
+                unset($data['monitoring_records']);
+                return $data;
+            });
 
         return response()->json($records);
     }
@@ -280,11 +288,19 @@ class PlantationRecordController extends Controller
     {
         $records = PlantationRecord::with([
                 'submitter:id,name',
-                'latestMonitoring:id,plantation_record_id,monitoring_date,survival_status,survived_count,dead_count,growth_stage',
+                'monitoringRecords' => fn ($q) => $q
+                    ->orderByDesc('monitoring_date')
+                    ->orderByDesc('id'),
             ])
             ->where('restoration_site_id', $restorationSite->id)
             ->orderBy('date_planted', 'desc')
-            ->get();
+            ->get()
+            ->map(function ($record) {
+                $data = $record->toArray();
+                $data['latest_monitoring'] = $record->monitoringRecords->first()?->toArray();
+                unset($data['monitoring_records']);
+                return $data;
+            });
 
         return response()->json($records);
     }

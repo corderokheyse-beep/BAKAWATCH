@@ -47,6 +47,6 @@ class PlantationRecord extends Model
 
     public function latestMonitoring()
     {
-        return $this->hasOne(MonitoringRecord::class)->latestOfMany(['monitoring_date', 'id']);
+        return $this->hasOne(MonitoringRecord::class)->latestOfMany();
     }
 }
