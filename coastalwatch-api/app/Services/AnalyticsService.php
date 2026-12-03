@@ -249,18 +249,15 @@ class AnalyticsService
             ];
         }
 
+        $plantedBySite = $this->plantedTreesBySite();
         $treesBySite = DB::table('restoration_sites as rs')
-            ->leftJoin('plantation_records as pr', 'pr.restoration_site_id', '=', 'rs.id')
             ->whereNull('rs.deleted_at')
-            ->select('rs.id', 'rs.name')
-            ->selectRaw('COUNT(pr.id) AS tree_count')
-            ->groupBy('rs.id', 'rs.name')
-            ->orderByDesc('tree_count')
-            ->get()
+            ->get(['rs.id', 'rs.name'])
             ->map(fn ($site) => [
                 'name' => $site->name,
-                'tree_count' => (int) $site->tree_count,
+                'tree_count' => (int) ($plantedBySite[$site->id] ?? 0),
             ])
+            ->sortByDesc('tree_count')
             ->values()
             ->all();
 
@@ -341,6 +338,69 @@ class AnalyticsService
             ->sum('trees_planted');
 
         return max($inventoryPlanted, $plantationRecords) + $projectTrees;
+    }
+
+    /**
+     * Reconciled Total Trees Planted grouped by restoration_site_id.
+     *
+     * @return array<int, int>
+     */
+    public function plantedTreesBySite(): array
+    {
+        $movements = DB::table('inventory_movements')
+            ->selectRaw(
+                "seedling_inventory_id,
+                 SUM(CASE WHEN type = 'planted_out' THEN -quantity ELSE 0 END) AS ledger_planted"
+            )
+            ->groupBy('seedling_inventory_id');
+
+        $inventoryBySite = DB::table('seedling_inventories as si')
+            ->leftJoinSub($movements, 'movement_totals', function ($join) {
+                $join->on('si.id', '=', 'movement_totals.seedling_inventory_id');
+            })
+            ->whereNotNull('si.restoration_site_id')
+            ->select('si.restoration_site_id')
+            ->selectRaw(
+                "COALESCE(SUM(CASE WHEN movement_totals.seedling_inventory_id IS NOT NULL
+                          THEN movement_totals.ledger_planted ELSE si.quantity_planted END), 0) AS total_planted"
+            )
+            ->groupBy('si.restoration_site_id')
+            ->get()
+            ->pluck('total_planted', 'restoration_site_id')
+            ->map(fn ($v) => max(0, (int) $v))
+            ->all();
+
+        $recordsBySite = DB::table('plantation_records')
+            ->whereNotNull('restoration_site_id')
+            ->select('restoration_site_id', DB::raw('COUNT(*) AS total'))
+            ->groupBy('restoration_site_id')
+            ->get()
+            ->pluck('total', 'restoration_site_id')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+
+        $projectsBySite = DB::table('restoration_projects')
+            ->whereNotNull('restoration_site_id')
+            ->select('restoration_site_id', DB::raw('COALESCE(SUM(trees_planted), 0) AS total'))
+            ->groupBy('restoration_site_id')
+            ->get()
+            ->pluck('total', 'restoration_site_id')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+
+        $siteIds = array_unique(array_merge(
+            array_keys($inventoryBySite),
+            array_keys($recordsBySite),
+            array_keys($projectsBySite),
+        ));
+
+        $result = [];
+        foreach ($siteIds as $siteId) {
+            $id = (int) $siteId;
+            $result[$id] = max($inventoryBySite[$id] ?? 0, $recordsBySite[$id] ?? 0) + ($projectsBySite[$id] ?? 0);
+        }
+
+        return $result;
     }
 
     /**

@@ -64,7 +64,8 @@ class RestorationSiteController extends Controller
     /** Public — all non-deleted sites with GeoJSON boundary */
     public function index(): JsonResponse
     {
-        $statsBySite = $this->analytics->survivalSummaryBySite();
+        $statsBySite   = $this->analytics->survivalSummaryBySite();
+        $plantedBySite = $this->analytics->plantedTreesBySite();
 
         if (!$this->hasPostGIS()) {
             $sites = RestorationSite::with([
@@ -78,11 +79,11 @@ class RestorationSiteController extends Controller
                 ->whereNull('deleted_at')
                 ->orderBy('created_at', 'desc')
                 ->get()
-                ->map(function ($s) use ($statsBySite) {
+                ->map(function ($s) use ($statsBySite, $plantedBySite) {
                     $stats = $statsBySite[$s->id] ?? ['plantation_count' => 0, 'survival_rate' => null];
                     return array_merge($s->toArray(), [
                         'boundary_geojson' => $s->boundary_geojson ?? null,
-                        'plantation_count' => $stats['plantation_count'],
+                        'plantation_count' => $plantedBySite[$s->id] ?? $stats['plantation_count'],
                         'survival_rate'    => $stats['survival_rate'],
                     ]);
                 });
@@ -128,7 +129,7 @@ class RestorationSiteController extends Controller
             $s->species_list_count = $list->count();
             $s->areas = ($areasBySite->get($s->id) ?? collect())->values();
             $stats = $statsBySite[$s->id] ?? ['plantation_count' => 0, 'survival_rate' => null];
-            $s->plantation_count = $stats['plantation_count'];
+            $s->plantation_count = $plantedBySite[$s->id] ?? $stats['plantation_count'];
             $s->survival_rate    = $stats['survival_rate'];
         }
 
@@ -236,7 +237,7 @@ class RestorationSiteController extends Controller
                 : null;
         }
 
-        $plantationCount = $restorationSite->plantationRecords()->count();
+        $plantationCount = $this->analytics->totalPlantedTrees($restorationSite->id);
         $survival        = $this->analytics->survivalRate($restorationSite->id);
         $species         = $this->analytics->speciesDistribution($restorationSite->id);
 
