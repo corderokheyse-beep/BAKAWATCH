@@ -32,6 +32,10 @@ RUN sed -i 's|listen = /var/run/php/php-fpm.sock|listen = 127.0.0.1:9000|g' \
     echo '[www]' > /usr/local/etc/php-fpm.d/zz-render.conf; \
     echo 'listen = 127.0.0.1:9000' >> /usr/local/etc/php-fpm.d/zz-render.conf
 
+# Allow up to 5 x 10MB photo uploads in PHP (defaults are 2M / 8M)
+RUN printf "upload_max_filesize = 12M\npost_max_size = 64M\nmax_file_uploads = 20\n" \
+    > /usr/local/etc/php/conf.d/zz-uploads.ini
+
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 

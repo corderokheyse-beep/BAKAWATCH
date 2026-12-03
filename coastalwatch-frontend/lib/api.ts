@@ -12,6 +12,10 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token = Cookies.get('token')
   if (token) config.headers.Authorization = `Bearer ${token}`
+  // Let the browser set multipart/form-data with its boundary for FormData payloads.
+  if (config.data instanceof FormData && config.headers) {
+    delete (config.headers as Record<string, unknown>)['Content-Type']
+  }
   return config
 })
 

@@ -74,6 +74,7 @@ export default function NewReportPage() {
   const [mlLoading, setMlLoading]   = useState(false)
   const [mlRetrying, setMlRetrying] = useState(false)
   const [mlError, setMlError]       = useState(false)
+  const [mlErrorDetail, setMlErrorDetail] = useState<string | null>(null)
   const [showAllPredictions, setShowAllPredictions] = useState(false)
   // Manual species selection — the reporter can confirm/override the AI guess.
   const [speciesOptions, setSpeciesOptions] = useState<{ scientific_name: string; local_name?: string | null }[]>([])
@@ -118,6 +119,7 @@ export default function NewReportPage() {
     const requestId = ++analysisRequest.current
     setMlResult(null)
     setMlError(false)
+    setMlErrorDetail(null)
     setShowAllPredictions(false)
     setManualSpecies('')
 
@@ -133,7 +135,6 @@ export default function NewReportPage() {
 
       // Helper to call the analyze endpoint
       const callAnalyze = () => api.post('/reports/analyze-image', form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
         timeout: 120000,
       })
 
@@ -184,8 +185,15 @@ export default function NewReportPage() {
       if (!result.needs_verification && result.confidence >= 60) {
         setManualSpecies(result.predicted_species ?? '')
       }
-    } catch {
-      if (requestId === analysisRequest.current) setMlError(true)
+    } catch (err: any) {
+      if (requestId === analysisRequest.current) {
+        const resData = err?.response?.data
+        const validationMsg = resData?.errors
+          ? (Object.values(resData.errors).flat()[0] as string | undefined)
+          : undefined
+        setMlErrorDetail(validationMsg ?? (err?.response?.status === 422 ? resData?.message ?? null : null))
+        setMlError(true)
+      }
     } finally {
       if (requestId === analysisRequest.current) setMlLoading(false)
     }
@@ -263,7 +271,7 @@ export default function NewReportPage() {
       // The reporter's confirmed/overridden species (human-verified).
       if (manualSpecies) formData.append('human_verified_species', manualSpecies)
 
-      await api.post('/reports', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+      await api.post('/reports', formData)
       toast.success('Report submitted successfully!')
       router.push('/reports')
     } catch (err: any) {
@@ -585,9 +593,14 @@ export default function NewReportPage() {
 
                 {/* ML unavailable */}
                 {mlError && (
-                  <div className="flex items-center gap-2 p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-500">
-                    <HelpCircle className="w-4 h-4 shrink-0 text-gray-400" />
-                    Species detection unavailable — the report will still be submitted normally.
+                  <div className="flex items-start gap-2 p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-500">
+                    <HelpCircle className="w-4 h-4 shrink-0 text-gray-400 mt-0.5" />
+                    <div>
+                      <p>Species detection unavailable — the report will still be submitted normally.</p>
+                      {mlErrorDetail && (
+                        <p className="mt-0.5 text-amber-700 font-medium">{mlErrorDetail}</p>
+                      )}
+                    </div>
                   </div>
                 )}
 
