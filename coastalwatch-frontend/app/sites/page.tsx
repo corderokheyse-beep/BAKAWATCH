@@ -284,15 +284,6 @@ export default function SitesPage() {
                         )}>{site.survival_rate}%</p>
                       </div>
                     )}
-                    {site.established_year && (
-                      <div className="bg-gray-50 rounded-xl p-2.5 border border-gray-100">
-                        <div className="flex items-center gap-1 mb-0.5">
-                          <BarChart2 className="w-3 h-3 text-gray-500" />
-                          <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wide">Est.</p>
-                        </div>
-                        <p className="text-sm font-extrabold text-gray-700">{site.established_year}</p>
-                      </div>
-                    )}
                   </div>
 
                   {/* Footer */}
