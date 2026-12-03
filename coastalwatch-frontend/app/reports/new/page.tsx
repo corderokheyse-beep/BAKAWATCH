@@ -76,6 +76,7 @@ export default function NewReportPage() {
   const [mlError, setMlError]       = useState(false)
   const [mlErrorDetail, setMlErrorDetail] = useState<string | null>(null)
   const [showAllPredictions, setShowAllPredictions] = useState(false)
+  const [showMlModal, setShowMlModal] = useState(false)
   // Manual species selection — the reporter can confirm/override the AI guess.
   const [speciesOptions, setSpeciesOptions] = useState<{ scientific_name: string; local_name?: string | null }[]>([])
   const [manualSpecies, setManualSpecies]   = useState<string>('')
@@ -180,6 +181,7 @@ export default function NewReportPage() {
       }
       if (requestId !== analysisRequest.current) return
       setMlResult(result)
+      setShowMlModal(true)
       // Pre-select the AI's confident guess; leave blank when uncertain so the
       // reporter is nudged to choose manually.
       if (!result.needs_verification && result.confidence >= 60) {
@@ -232,6 +234,7 @@ export default function NewReportPage() {
       setMlLoading(false)
       setMlError(false)
       setShowAllPredictions(false)
+      setShowMlModal(false)
       setManualSpecies('')
     }
   }
@@ -245,6 +248,7 @@ export default function NewReportPage() {
     setMlLoading(false)
     setMlError(false)
     setShowAllPredictions(false)
+    setShowMlModal(false)
     setManualSpecies('')
   }
 
@@ -382,23 +386,23 @@ export default function NewReportPage() {
             />
             {selectedPhotos.length > 0 && (
               <div>
-                <p className="text-xs font-semibold text-gray-600 mb-2">
+                <p className="text-xs font-semibold text-gray-600 mb-1.5">
                   {selectedPhotos.length} of 5 photos selected
                 </p>
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                <div className="grid grid-cols-5 gap-1.5">
                   {selectedPhotos.map((photo, index) => (
-                    <div key={`${photo.file.name}-${index}`} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100">
+                    <div key={`${photo.file.name}-${index}`} className="relative h-14 rounded-lg overflow-hidden bg-gray-100">
                       <img src={photo.preview} alt={`Selected report photo ${index + 1}`} className="w-full h-full object-cover" />
-                      <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                        {index === 0 ? 'Primary' : `Photo ${index + 1}`}
+                      <span className="absolute bottom-0.5 left-0.5 rounded bg-black/65 px-1 py-0.5 text-[9px] font-semibold text-white leading-none">
+                        {index === 0 ? 'Primary' : `#${index + 1}`}
                       </span>
                       <button
                         type="button"
                         onClick={() => removePhoto(index)}
                         aria-label={`Remove photo ${index + 1}`}
-                        className="absolute right-1 top-1 rounded-full bg-white/90 p-1 text-red-600 shadow"
+                        className="absolute right-0.5 top-0.5 rounded-full bg-white/90 p-0.5 text-red-600 shadow"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="h-3 w-3" />
                       </button>
                     </div>
                   ))}
@@ -421,173 +425,29 @@ export default function NewReportPage() {
               </div>
             )}
 
-                {/* Species result */}
+                {/* Compact species summary bar — opens full result modal */}
                 {mlResult && tier && (
-                  <div className={cn('rounded-xl border-2 overflow-hidden', tier.bg, tier.border)}>
-
-                    {/* Primary result */}
-                    <div className="p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', tier.bg)}>
-                            <Leaf className={cn('w-5 h-5', tier.color)} />
-                          </div>
-                          <div>
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                              Species Analysis
-                            </p>
-                            <p className={cn('text-base font-bold italic leading-tight', tier.color)}>
-                              {mlResult.species}
-                            </p>
-                            {mlResult.local_name && (
-                              <p className="text-xs text-gray-500 font-medium mt-0.5">
-                                &ldquo;{mlResult.local_name}&rdquo;
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <span className={cn(
-                            'inline-block text-xs font-bold px-2.5 py-1 rounded-full',
-                            tier.color,
-                            tier.bg,
-                            'border',
-                            tier.border,
-                          )}>
-                            {mlResult.confidence.toFixed(1)}%
-                          </span>
-                          <p className={cn('text-[10px] mt-0.5', tier.color)}>{tier.label}</p>
-                        </div>
+                  <div className={cn('rounded-xl border p-3 flex items-center justify-between gap-3', tier.bg, tier.border)}>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-white/70')}>
+                        <Leaf className={cn('w-4 h-4', tier.color)} />
                       </div>
-
-                      {/* Species details grid */}
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="bg-white/70 rounded-lg p-2.5">
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400 mb-0.5">Family</p>
-                          <p className="text-xs font-semibold text-gray-700">
-                            {mlResult.family || '—'}
-                          </p>
-                        </div>
-                        <div className="bg-white/70 rounded-lg p-2.5">
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400 mb-0.5">Local Name</p>
-                          <p className="text-xs font-semibold text-gray-700">
-                            {mlResult.local_name || '—'}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Ecological description */}
-                      {mlResult.description && (
-                        <p className="text-xs text-gray-600 leading-relaxed bg-white/60 rounded-lg p-2.5">
-                          {mlResult.description}
+                      <div className="min-w-0">
+                        <p className={cn('text-xs font-bold italic truncate', tier.color)}>
+                          {manualSpecies || mlResult.species}
                         </p>
-                      )}
-                    </div>
-
-                    {/* All predictions toggle */}
-                    {mlResult.all_predictions.length > 1 && (
-                      <div className="border-t border-white/50">
-                        <button
-                          type="button"
-                          onClick={() => setShowAllPredictions(v => !v)}
-                          className={cn(
-                            'w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold transition-colors',
-                            tier.color, 'hover:bg-white/30'
-                          )}
-                        >
-                          <span>All species probabilities</span>
-                          {showAllPredictions
-                            ? <ChevronUp className="w-3.5 h-3.5" />
-                            : <ChevronDown className="w-3.5 h-3.5" />}
-                        </button>
-
-                        {showAllPredictions && (
-                          <div className="px-4 pb-3 space-y-1.5">
-                            {mlResult.all_predictions.map((p, i) => (
-                              <div key={p.species} className="flex items-center gap-2">
-                                <span className={cn(
-                                  'text-[10px] font-bold w-4 text-right shrink-0',
-                                  i === 0 ? tier.color : 'text-gray-400'
-                                )}>
-                                  {i + 1}
-                                </span>
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center justify-between mb-0.5">
-                                    <span className={cn(
-                                      'text-xs truncate',
-                                      i === 0 ? cn('font-bold italic', tier.color) : 'text-gray-500 italic'
-                                    )}>
-                                      {p.species}
-                                    </span>
-                                    <span className={cn(
-                                      'text-[10px] font-bold ml-2 shrink-0',
-                                      i === 0 ? tier.color : 'text-gray-400'
-                                    )}>
-                                      {p.probability.toFixed(1)}%
-                                    </span>
-                                  </div>
-                                  <div className="w-full bg-white/50 rounded-full h-1 overflow-hidden">
-                                    <div
-                                      className={cn('h-1 rounded-full transition-all', i === 0 ? 'bg-current' : 'bg-gray-300')}
-                                      style={{ width: `${p.probability}%`, color: 'inherit' }}
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        <p className="text-[11px] text-gray-500 truncate">
+                          {mlResult.confidence.toFixed(1)}% · {manualSpecies ? 'Species confirmed' : 'Needs confirmation'}
+                        </p>
                       </div>
-                    )}
-
-                    <div className="px-4 py-2 border-t border-white/40">
-                      <p className="text-[10px] text-gray-400">
-                        Species identification is a guide only. Results are saved with your report for admin review.
-                      </p>
                     </div>
-                  </div>
-                )}
-
-                {/* Low-confidence warning */}
-                {mlResult && mlResult.needs_verification && (
-                  <div className="flex items-start gap-2.5 p-3 bg-orange-50 rounded-xl border border-orange-200">
-                    <AlertTriangle className="w-4 h-4 shrink-0 text-orange-500 mt-0.5" />
-                    <div className="text-xs text-orange-800">
-                      <p className="font-semibold">Species could not be identified with confidence.</p>
-                      <p className="mt-0.5 text-orange-700">
-                        Its best guess was <span className="italic">{mlResult.predicted_species}</span> ({mlResult.confidence.toFixed(1)}%).
-                        Please select the correct species below, or leave it for MENRO to verify.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Manual species selection — confirm or override the AI */}
-                {mlResult && (
-                  <div className={cn(
-                    'rounded-xl border p-3.5 space-y-2',
-                    manualSpecies ? 'bg-green-50 border-green-200' : 'bg-white border-gray-200'
-                  )}>
-                    <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-500">
-                      <Leaf className="w-3.5 h-3.5 text-primary-500" />
-                      Confirm Species
-                      {manualSpecies && <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />}
-                    </label>
-                    <select
-                      value={manualSpecies}
-                      onChange={e => setManualSpecies(e.target.value)}
-                      className="input w-full text-sm"
+                    <button
+                      type="button"
+                      onClick={() => setShowMlModal(true)}
+                      className="btn-secondary !py-1.5 !px-3 text-xs shrink-0"
                     >
-                      <option value="">— Not sure / let MENRO verify —</option>
-                      {speciesOptions.map(s => (
-                        <option key={s.scientific_name} value={s.scientific_name}>
-                          {s.scientific_name}{s.local_name ? ` (${s.local_name})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                    <p className="text-[10px] text-gray-400">
-                      Your selection is saved as the reporter-confirmed species. MENRO still reviews it.
-                    </p>
+                      View / Edit
+                    </button>
                   </div>
                 )}
 
@@ -633,6 +493,213 @@ export default function NewReportPage() {
           </div>
         </form>
       </div>
+
+      {/* === Species Analysis Result Modal ==================================== */}
+      {showMlModal && mlResult && tier && (
+        <div
+          className="fixed inset-0 z-[1000] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowMlModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-lg max-h-[90vh] overflow-y-auto"
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Modal header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 sticky top-0 bg-white z-10 rounded-t-2xl">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-primary-600" />
+                <h3 className="font-semibold text-gray-800 text-sm">AI Species Detection Result</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMlModal(false)}
+                aria-label="Close species detection modal"
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal body */}
+            <div className="p-5 space-y-4">
+              {/* Primary species card */}
+              <div className={cn('rounded-xl border-2 overflow-hidden', tier.bg, tier.border)}>
+                <div className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', tier.bg)}>
+                        <Leaf className={cn('w-5 h-5', tier.color)} />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                          Species Analysis
+                        </p>
+                        <p className={cn('text-base font-bold italic leading-tight', tier.color)}>
+                          {mlResult.species}
+                        </p>
+                        {mlResult.local_name && (
+                          <p className="text-xs text-gray-500 font-medium mt-0.5">
+                            &ldquo;{mlResult.local_name}&rdquo;
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className={cn(
+                        'inline-block text-xs font-bold px-2.5 py-1 rounded-full',
+                        tier.color,
+                        tier.bg,
+                        'border',
+                        tier.border,
+                      )}>
+                        {mlResult.confidence.toFixed(1)}%
+                      </span>
+                      <p className={cn('text-[10px] mt-0.5', tier.color)}>{tier.label}</p>
+                    </div>
+                  </div>
+
+                  {/* Species details grid */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="bg-white/70 rounded-lg p-2.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400 mb-0.5">Family</p>
+                      <p className="text-xs font-semibold text-gray-700">
+                        {mlResult.family || '—'}
+                      </p>
+                    </div>
+                    <div className="bg-white/70 rounded-lg p-2.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400 mb-0.5">Local Name</p>
+                      <p className="text-xs font-semibold text-gray-700">
+                        {mlResult.local_name || '—'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Ecological description */}
+                  {mlResult.description && (
+                    <p className="text-xs text-gray-600 leading-relaxed bg-white/60 rounded-lg p-2.5">
+                      {mlResult.description}
+                    </p>
+                  )}
+                </div>
+
+                {/* All predictions toggle */}
+                {mlResult.all_predictions.length > 1 && (
+                  <div className="border-t border-white/50">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllPredictions(v => !v)}
+                      className={cn(
+                        'w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold transition-colors',
+                        tier.color, 'hover:bg-white/30'
+                      )}
+                    >
+                      <span>All species probabilities</span>
+                      {showAllPredictions
+                        ? <ChevronUp className="w-3.5 h-3.5" />
+                        : <ChevronDown className="w-3.5 h-3.5" />}
+                    </button>
+
+                    {showAllPredictions && (
+                      <div className="px-4 pb-3 space-y-1.5">
+                        {mlResult.all_predictions.map((p, i) => (
+                          <div key={p.species} className="flex items-center gap-2">
+                            <span className={cn(
+                              'text-[10px] font-bold w-4 text-right shrink-0',
+                              i === 0 ? tier.color : 'text-gray-400'
+                            )}>
+                              {i + 1}
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between mb-0.5">
+                                <span className={cn(
+                                  'text-xs truncate',
+                                  i === 0 ? cn('font-bold italic', tier.color) : 'text-gray-500 italic'
+                                )}>
+                                  {p.species}
+                                </span>
+                                <span className={cn(
+                                  'text-[10px] font-bold ml-2 shrink-0',
+                                  i === 0 ? tier.color : 'text-gray-400'
+                                )}>
+                                  {p.probability.toFixed(1)}%
+                                </span>
+                              </div>
+                              <div className="w-full bg-white/50 rounded-full h-1 overflow-hidden">
+                                <div
+                                  className={cn('h-1 rounded-full transition-all', i === 0 ? 'bg-current' : 'bg-gray-300')}
+                                  style={{ width: `${p.probability}%`, color: 'inherit' }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="px-4 py-2 border-t border-white/40">
+                  <p className="text-[10px] text-gray-400">
+                    Species identification is a guide only. Results are saved with your report for admin review.
+                  </p>
+                </div>
+              </div>
+
+              {/* Low-confidence warning */}
+              {mlResult.needs_verification && (
+                <div className="flex items-start gap-2.5 p-3 bg-orange-50 rounded-xl border border-orange-200">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-orange-500 mt-0.5" />
+                  <div className="text-xs text-orange-800">
+                    <p className="font-semibold">Species could not be identified with confidence.</p>
+                    <p className="mt-0.5 text-orange-700">
+                      Its best guess was <span className="italic">{mlResult.predicted_species}</span> ({mlResult.confidence.toFixed(1)}%).
+                      Please select the correct species below, or leave it for MENRO to verify.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Manual species selection */}
+              <div className={cn(
+                'rounded-xl border p-3.5 space-y-2',
+                manualSpecies ? 'bg-green-50 border-green-200' : 'bg-white border-gray-200'
+              )}>
+                <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-500">
+                  <Leaf className="w-3.5 h-3.5 text-primary-500" />
+                  Confirm Species
+                  {manualSpecies && <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />}
+                </label>
+                <select
+                  value={manualSpecies}
+                  onChange={e => setManualSpecies(e.target.value)}
+                  className="input w-full text-sm"
+                >
+                  <option value="">— Not sure / let MENRO verify —</option>
+                  {speciesOptions.map(s => (
+                    <option key={s.scientific_name} value={s.scientific_name}>
+                      {s.scientific_name}{s.local_name ? ` (${s.local_name})` : ''}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-gray-400">
+                  Your selection is saved as the reporter-confirmed species. MENRO still reviews it.
+                </p>
+              </div>
+            </div>
+
+            {/* Modal footer */}
+            <div className="px-5 py-3.5 border-t border-gray-100 flex justify-end sticky bottom-0 bg-white rounded-b-2xl">
+              <button
+                type="button"
+                onClick={() => setShowMlModal(false)}
+                className="btn-primary !py-2 !px-5 text-sm"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </SidebarLayout>
   )
 }
