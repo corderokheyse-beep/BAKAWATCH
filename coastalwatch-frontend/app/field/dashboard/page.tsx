@@ -15,7 +15,7 @@ import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { useAuth } from '@/lib/auth-context'
 import { fetchSites, fetchOpenEvents } from '@/lib/mangrove-api'
 import api from '@/lib/api'
-import type { RestorationSite, PlantingEvent } from '@/lib/types'
+import type { RestorationSite, PlantingEvent, SiteAnalytics } from '@/lib/types'
 import { TreePine, AlertTriangle, ArrowRight, Plus, FileText, CalendarDays, TrendingUp, Sprout, Leaf, Bug, Droplets, MapPin } from 'lucide-react'
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -28,6 +28,7 @@ export default function FieldDashboardPage() {
   const [sites, setSites]       = useState<RestorationSite[]>([])
   const [events, setEvents]     = useState<PlantingEvent[]>([])
   const [reports, setReports]   = useState<any[]>([])
+  const [siteAnalytics, setSiteAnalytics] = useState<SiteAnalytics | null>(null)
   const [loading, setLoading]   = useState(true)
 
   useEffect(() => {
@@ -43,10 +44,12 @@ export default function FieldDashboardPage() {
       fetchOpenEvents(),
       // Reports submitted by this Bantay Bakawan.
       api.get('/my-reports', { params: { per_page: 100 } }),
-    ]).then(([s, ev, rp]) => {
+      api.get<SiteAnalytics>('/analytics/mine'),
+    ]).then(([s, ev, rp, an]) => {
       if (s.status  === 'fulfilled') setSites(s.value)
       if (ev.status === 'fulfilled') setEvents(ev.value)
       if (rp.status === 'fulfilled') setReports(rp.value.data?.data ?? [])
+      if (an.status === 'fulfilled' && an.value.data?.site) setSiteAnalytics(an.value.data)
     }).finally(() => setLoading(false))
   }, [authLoading, isFieldWorker]) // eslint-disable-line
 
@@ -117,6 +120,43 @@ export default function FieldDashboardPage() {
           <StatCard title="Trees Planted"   value={treesPlanted}   icon={TreePine}    color="text-teal-600"   bgColor="bg-teal-50"   accentClass="border-l-4 border-teal-500 reveal" />
           <StatCard title="Survival Rate"   value={survivalRate != null ? `${survivalRate}%` : '—'} icon={TrendingUp} color="text-purple-600" bgColor="bg-purple-50" accentClass="border-l-4 border-purple-500 reveal" />
         </div>
+
+        {/* Assigned Site Survival & Mortality Summary */}
+        {siteAnalytics?.site && (
+          <div className="card reveal space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="section-title">Seedling Survival &amp; Mortality — {siteAnalytics.site.name}</p>
+                <p className="text-xs text-gray-400">Baseline from initial seedlings planted and latest monitoring checks</p>
+              </div>
+              <Link href={`/analytics/${siteAnalytics.site.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700 shrink-0">
+                Full Analytics <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="rounded-xl bg-gray-50 p-3">
+                <p className="text-[11px] font-semibold text-gray-500">Initial Seedlings</p>
+                <p className="text-lg font-bold text-gray-900 tabular-nums">{(siteAnalytics.survival_rate?.initial_seedlings ?? siteAnalytics.survival_rate?.total ?? 0).toLocaleString()}</p>
+              </div>
+              <div className="rounded-xl bg-emerald-50 p-3">
+                <p className="text-[11px] font-semibold text-emerald-700">Surviving</p>
+                <p className="text-lg font-bold text-emerald-700 tabular-nums">{(siteAnalytics.survival_rate?.alive_count ?? 0).toLocaleString()}</p>
+              </div>
+              <div className="rounded-xl bg-red-50 p-3">
+                <p className="text-[11px] font-semibold text-red-600">Dead</p>
+                <p className="text-lg font-bold text-red-600 tabular-nums">{(siteAnalytics.survival_rate?.dead_count ?? 0).toLocaleString()}</p>
+              </div>
+              <div className="rounded-xl bg-teal-50 p-3">
+                <p className="text-[11px] font-semibold text-teal-700">Survival Rate</p>
+                <p className="text-lg font-bold text-teal-700 tabular-nums">{siteAnalytics.survival_rate?.survival_rate != null ? `${siteAnalytics.survival_rate.survival_rate}%` : '—'}</p>
+              </div>
+              <div className="rounded-xl bg-amber-50 p-3">
+                <p className="text-[11px] font-semibold text-amber-700">Mortality Rate</p>
+                <p className="text-lg font-bold text-amber-700 tabular-nums">{siteAnalytics.survival_rate?.mortality_rate != null ? `${siteAnalytics.survival_rate.mortality_rate}%` : '—'}</p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* My Reports — report type and status only */}
         <div className="card reveal transition-all duration-300 hover:shadow-[0_8px_32px_rgba(0,0,0,0.09)] hover:-translate-y-0.5">

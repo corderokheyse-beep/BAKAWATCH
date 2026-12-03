@@ -40,6 +40,7 @@ export default function PlantationRecordDetailPage() {
   const [editForm, setEditForm]     = useState({
     restoration_site_id: '',
     species_name: '',
+    seedlings_planted: '1',
     date_planted: '',
     seedling_source: '',
     status: 'active',
@@ -67,6 +68,7 @@ export default function PlantationRecordDetailPage() {
         setEditForm({
           restoration_site_id: String(rec.restoration_site_id ?? ''),
           species_name: rec.species_name ?? '',
+          seedlings_planted: String(rec.seedlings_planted ?? 1),
           date_planted: rec.date_planted?.slice(0, 10) ?? '',
           seedling_source: rec.seedling_source ?? 'Nursery',
           status: rec.status ?? 'active',
@@ -118,9 +120,26 @@ export default function PlantationRecordDetailPage() {
     )
   }
 
-  const sortedMonitoring = [...monitoring].sort(
-    (a, b) => new Date(b.monitoring_date).getTime() - new Date(a.monitoring_date).getTime()
-  )
+  const sortedMonitoring = [...monitoring].sort((a, b) => {
+    const diff = new Date(b.monitoring_date).getTime() - new Date(a.monitoring_date).getTime()
+    return diff !== 0 ? diff : b.id - a.id
+  })
+
+  const initialSeedlings = Math.max(1, record.seedlings_planted ?? 1)
+  const latestCheck = sortedMonitoring[0] ?? null
+  const hasLatestCounts = Boolean(latestCheck && (latestCheck.survived_count != null || latestCheck.dead_count != null))
+  const survivingSeedlings = latestCheck
+    ? (hasLatestCounts
+        ? Math.min(initialSeedlings, Math.max(0, latestCheck.survived_count ?? 0))
+        : (latestCheck.survival_status === 'alive' ? initialSeedlings : 0))
+    : initialSeedlings
+  const deadSeedlings = latestCheck
+    ? (hasLatestCounts
+        ? Math.min(initialSeedlings, Math.max(0, latestCheck.dead_count ?? 0))
+        : (latestCheck.survival_status === 'dead' ? initialSeedlings : 0))
+    : 0
+  const survivalRatePct = Math.round((survivingSeedlings / initialSeedlings) * 1000) / 10
+  const mortalityRatePct = Math.round((deadSeedlings / initialSeedlings) * 1000) / 10
 
   const canModify = Boolean(user && (user.id === record.submitted_by || ['menro', 'admin', 'staff'].includes(user.role)))
 
@@ -130,6 +149,7 @@ export default function PlantationRecordDetailPage() {
     setEditForm({
       restoration_site_id: String(record.restoration_site_id ?? ''),
       species_name: record.species_name ?? '',
+      seedlings_planted: String(record.seedlings_planted ?? 1),
       date_planted: record.date_planted?.slice(0, 10) ?? '',
       seedling_source: record.seedling_source ?? 'Nursery',
       status: record.status ?? 'active',
@@ -142,11 +162,17 @@ export default function PlantationRecordDetailPage() {
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const parsedSeedlings = Number(editForm.seedlings_planted)
+    if (!Number.isInteger(parsedSeedlings) || parsedSeedlings < 1) {
+      toast.error('Number of Seedlings Planted must be a positive whole number.')
+      return
+    }
     setSaving(true)
     try {
       const { data } = await api.put<PlantationRecord>(`/plantation-records/${record.id}`, {
         restoration_site_id: Number(editForm.restoration_site_id),
         species_name: editForm.species_name,
+        seedlings_planted: parsedSeedlings,
         date_planted: editForm.date_planted,
         seedling_source: editForm.seedling_source,
         status: editForm.status,
@@ -362,8 +388,40 @@ export default function PlantationRecordDetailPage() {
 
         </div>{/* === end left column === */}
 
-        {/* Right column: monitoring history */}
+        {/* Right column: survival summary + monitoring history */}
         <div className="space-y-5">
+
+        {/* Cohort Survival & Mortality Baseline Card */}
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-bold text-gray-900">Seedling Survival Summary</p>
+            <span className="text-xs text-gray-400">
+              {latestCheck ? `Latest check: ${formatDate(latestCheck.monitoring_date)}` : 'Baseline (not yet monitored)'}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div className="rounded-xl bg-gray-50 p-3">
+              <p className="text-[11px] font-semibold text-gray-500">Initial Planted</p>
+              <p className="text-lg font-bold text-gray-900 tabular-nums">{initialSeedlings.toLocaleString()}</p>
+            </div>
+            <div className="rounded-xl bg-emerald-50 p-3">
+              <p className="text-[11px] font-semibold text-emerald-700">Surviving</p>
+              <p className="text-lg font-bold text-emerald-700 tabular-nums">{survivingSeedlings.toLocaleString()}</p>
+            </div>
+            <div className="rounded-xl bg-red-50 p-3">
+              <p className="text-[11px] font-semibold text-red-600">Dead</p>
+              <p className="text-lg font-bold text-red-600 tabular-nums">{deadSeedlings.toLocaleString()}</p>
+            </div>
+            <div className="rounded-xl bg-teal-50 p-3">
+              <p className="text-[11px] font-semibold text-teal-700">Survival Rate</p>
+              <p className="text-lg font-bold text-teal-700 tabular-nums">{survivalRatePct}%</p>
+            </div>
+            <div className="rounded-xl bg-amber-50 p-3">
+              <p className="text-[11px] font-semibold text-amber-700">Mortality Rate</p>
+              <p className="text-lg font-bold text-amber-700 tabular-nums">{mortalityRatePct}%</p>
+            </div>
+          </div>
+        </div>
 
         {/* Monitoring history */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -508,19 +566,31 @@ export default function PlantationRecordDetailPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
+                    <label className="label">Number of Seedlings Planted *</label>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      className="input"
+                      value={editForm.seedlings_planted}
+                      onChange={e => setEditForm(f => ({ ...f, seedlings_planted: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div>
                     <label className="label">Date Planted *</label>
                     <input type="date" className="input" value={editForm.date_planted}
                       onChange={e => setEditForm(f => ({ ...f, date_planted: e.target.value }))} required />
                   </div>
-                  <div>
-                    <label className="label">Seedling Source</label>
-                    <select className="input" value={editForm.seedling_source}
-                      onChange={e => setEditForm(f => ({ ...f, seedling_source: e.target.value }))}>
-                      <option value="Nursery">Nursery</option>
-                      <option value="PENRO">PENRO</option>
-                      <option value="Provincial">Provincial</option>
-                    </select>
-                  </div>
+                </div>
+                <div>
+                  <label className="label">Seedling Source</label>
+                  <select className="input" value={editForm.seedling_source}
+                    onChange={e => setEditForm(f => ({ ...f, seedling_source: e.target.value }))}>
+                    <option value="Nursery">Nursery</option>
+                    <option value="PENRO">PENRO</option>
+                    <option value="Provincial">Provincial</option>
+                  </select>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   <div>

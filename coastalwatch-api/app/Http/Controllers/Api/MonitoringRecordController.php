@@ -55,6 +55,31 @@ class MonitoringRecordController extends Controller
             }
         }
 
+        // Enforce baseline: surviving + dead cannot exceed initial seedlings planted.
+        $plantation = PlantationRecord::findOrFail($validated['plantation_record_id']);
+        $baseline   = max(1, (int) ($plantation->seedlings_planted ?? 1));
+        $hasCounts  = array_key_exists('survived_count', $validated) || array_key_exists('dead_count', $validated);
+        $survivedCount = $validated['survived_count'] ?? null;
+        $deadCount     = $validated['dead_count'] ?? null;
+
+        if ($hasCounts) {
+            $survivedVal = (int) ($survivedCount ?? 0);
+            $deadVal     = (int) ($deadCount ?? 0);
+            if ($survivedVal + $deadVal > $baseline) {
+                return response()->json([
+                    'message' => "Surviving ({$survivedVal}) + dead ({$deadVal}) seedlings cannot exceed the initial {$baseline} seedlings planted.",
+                    'errors'  => [
+                        'survived_count' => ["Total monitored seedlings cannot exceed {$baseline} initial seedlings planted."],
+                    ],
+                ], 422);
+            }
+            if ($survivedCount !== null && $deadCount === null) {
+                $deadCount = $baseline - $survivedVal;
+            } elseif ($deadCount !== null && $survivedCount === null) {
+                $survivedCount = $baseline - $deadVal;
+            }
+        }
+
         // Optional before-photo upload
         $beforePhotoUrl      = null;
         $beforePhotoPublicId = null;
@@ -75,8 +100,8 @@ class MonitoringRecordController extends Controller
             'height_cm'            => $validated['height_cm'],
             'diameter_cm'          => $validated['diameter_cm'],
             'survival_status'      => $validated['survival_status'],
-            'survived_count'       => $validated['survived_count'] ?? null,
-            'dead_count'           => $validated['dead_count'] ?? null,
+            'survived_count'       => $survivedCount,
+            'dead_count'           => $deadCount,
             'growth_stage'         => $validated['growth_stage'],
             'disease_observation'  => $validated['disease_observation'] ?? null,
             'latitude'             => $validated['latitude'],

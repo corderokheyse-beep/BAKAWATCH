@@ -30,21 +30,40 @@ class AnalyticsService
         // is_replacement is read defensively (column may not exist yet on older
         // installations) so this keeps working before the replacement migration.
         $hasReplacementCol = $this->columnExists('plantation_records', 'is_replacement');
-        // Expression evaluated inside COUNT(CASE WHEN ...): use the real column
-        // when present, otherwise a constant that never matches.
-        $replacementExpr = $hasReplacementCol ? 'pr.is_replacement' : 'FALSE';
+        $replacementExpr   = $hasReplacementCol ? 'pr.is_replacement' : 'FALSE';
+        $hasSeedlingsCol   = $this->columnExists('plantation_records', 'seedlings_planted');
+        $baselineExpr      = $hasSeedlingsCol ? 'COALESCE(pr.seedlings_planted, 1)' : '1';
+        $hasCountsCols     = $this->columnExists('monitoring_records', 'survived_count')
+            && $this->columnExists('monitoring_records', 'dead_count');
+        $mrSelect          = $hasCountsCols
+            ? 'mr.plantation_record_id, mr.survival_status, mr.survived_count, mr.dead_count'
+            : 'mr.plantation_record_id, mr.survival_status, NULL AS survived_count, NULL AS dead_count';
+
+        $aliveExpr = "CASE
+            WHEN mr_last.survived_count IS NOT NULL OR mr_last.dead_count IS NOT NULL
+                THEN LEAST({$baselineExpr}, GREATEST(COALESCE(mr_last.survived_count, 0), 0))
+            WHEN mr_last.survival_status = 'alive' THEN {$baselineExpr}
+            ELSE 0
+        END";
+        $deadExpr = "CASE
+            WHEN mr_last.survived_count IS NOT NULL OR mr_last.dead_count IS NOT NULL
+                THEN LEAST({$baselineExpr}, GREATEST(COALESCE(mr_last.dead_count, 0), 0))
+            WHEN mr_last.survival_status = 'dead' THEN {$baselineExpr}
+            ELSE 0
+        END";
 
         $row = DB::selectOne(
             "SELECT
-                COUNT(*) AS total_records,
-                COUNT(mr_last.survival_status) AS monitored,
-                COUNT(CASE WHEN mr_last.survival_status = 'alive' THEN 1 END) AS alive_count,
-                COUNT(CASE WHEN mr_last.survival_status = 'dead'  THEN 1 END) AS dead_count,
-                COUNT(CASE WHEN {$replacementExpr} IS TRUE THEN 1 END) AS replacement_count
+                COUNT(*) AS record_count,
+                COALESCE(SUM({$baselineExpr}), 0) AS total_records,
+                COALESCE(SUM(CASE WHEN mr_last.survival_status IS NOT NULL THEN {$baselineExpr} ELSE 0 END), 0) AS monitored,
+                COALESCE(SUM({$aliveExpr}), 0) AS alive_count,
+                COALESCE(SUM({$deadExpr}), 0) AS dead_count,
+                COALESCE(SUM(CASE WHEN {$replacementExpr} IS TRUE THEN {$baselineExpr} ELSE 0 END), 0) AS replacement_count
             FROM plantation_records pr
             LEFT JOIN (
-                SELECT mr.plantation_record_id, mr.survival_status,
-                       ROW_NUMBER() OVER (PARTITION BY mr.plantation_record_id ORDER BY mr.monitoring_date DESC) AS rn
+                SELECT {$mrSelect},
+                       ROW_NUMBER() OVER (PARTITION BY mr.plantation_record_id ORDER BY mr.monitoring_date DESC, mr.id DESC) AS rn
                 FROM monitoring_records mr
             ) mr_last ON mr_last.plantation_record_id = pr.id AND mr_last.rn = 1
             WHERE pr.restoration_site_id = ?",
@@ -72,16 +91,19 @@ class AnalyticsService
             $deadCount += $unmonitored;
         }
 
-        $numerator = $aliveCount;
-        $rate      = $denominator > 0 ? round($numerator * 100.0 / $denominator, 2) : 0.0;
-        $coverage  = $denominator > 0 ? round($monitored * 100.0 / $denominator, 2) : 0.0;
+        $numerator     = $aliveCount;
+        $rate          = $denominator > 0 ? round($numerator * 100.0 / $denominator, 2) : 0.0;
+        $mortalityRate = $denominator > 0 ? round($deadCount * 100.0 / $denominator, 2) : 0.0;
+        $coverage      = $denominator > 0 ? round($monitored * 100.0 / $denominator, 2) : 0.0;
 
         return [
             // Backward-compatible keys (consumed by existing frontend/report code)
-            'total'         => $totalRecords,
-            'alive_count'   => $aliveCount,
-            'dead_count'    => $deadCount,
-            'survival_rate' => $denominator > 0 ? $rate : null,
+            'total'             => $totalRecords,
+            'initial_seedlings' => $totalRecords,
+            'alive_count'       => $aliveCount,
+            'dead_count'        => $deadCount,
+            'survival_rate'     => $denominator > 0 ? $rate : null,
+            'mortality_rate'    => $denominator > 0 ? $mortalityRate : null,
 
             // Transparency / methodology fields
             'numerator'            => $numerator,
@@ -111,17 +133,31 @@ class AnalyticsService
         $includeReplacements = (bool) ($cfg['include_replacements_in_denominator'] ?? false);
         $hasReplacementCol   = $this->columnExists('plantation_records', 'is_replacement');
         $replacementExpr     = $hasReplacementCol ? 'pr.is_replacement' : 'FALSE';
+        $hasSeedlingsCol     = $this->columnExists('plantation_records', 'seedlings_planted');
+        $baselineExpr        = $hasSeedlingsCol ? 'COALESCE(pr.seedlings_planted, 1)' : '1';
+        $hasCountsCols       = $this->columnExists('monitoring_records', 'survived_count')
+            && $this->columnExists('monitoring_records', 'dead_count');
+        $mrSelect            = $hasCountsCols
+            ? 'mr.plantation_record_id, mr.survival_status, mr.survived_count, mr.dead_count'
+            : 'mr.plantation_record_id, mr.survival_status, NULL AS survived_count, NULL AS dead_count';
+
+        $aliveExpr = "CASE
+            WHEN mr_last.survived_count IS NOT NULL OR mr_last.dead_count IS NOT NULL
+                THEN LEAST({$baselineExpr}, GREATEST(COALESCE(mr_last.survived_count, 0), 0))
+            WHEN mr_last.survival_status = 'alive' THEN {$baselineExpr}
+            ELSE 0
+        END";
 
         $rows = DB::select(
             "SELECT
                 pr.restoration_site_id,
-                COUNT(*) AS total_records,
-                COUNT(CASE WHEN mr_last.survival_status = 'alive' THEN 1 END) AS alive_count,
-                COUNT(CASE WHEN {$replacementExpr} IS TRUE THEN 1 END) AS replacement_count
+                COALESCE(SUM({$baselineExpr}), 0) AS total_records,
+                COALESCE(SUM({$aliveExpr}), 0) AS alive_count,
+                COALESCE(SUM(CASE WHEN {$replacementExpr} IS TRUE THEN {$baselineExpr} ELSE 0 END), 0) AS replacement_count
             FROM plantation_records pr
             LEFT JOIN (
-                SELECT mr.plantation_record_id, mr.survival_status,
-                       ROW_NUMBER() OVER (PARTITION BY mr.plantation_record_id ORDER BY mr.monitoring_date DESC) AS rn
+                SELECT {$mrSelect},
+                       ROW_NUMBER() OVER (PARTITION BY mr.plantation_record_id ORDER BY mr.monitoring_date DESC, mr.id DESC) AS rn
                 FROM monitoring_records mr
             ) mr_last ON mr_last.plantation_record_id = pr.id AND mr_last.rn = 1
             GROUP BY pr.restoration_site_id"
@@ -168,19 +204,39 @@ class AnalyticsService
         $unmonitoredTreatment = $cfg['unmonitored_treatment'] ?? 'exclude';
         $hasReplacementCol   = $this->columnExists('plantation_records', 'is_replacement');
         $replacementExpr     = $hasReplacementCol ? 'pr.is_replacement' : 'FALSE';
+        $hasSeedlingsCol     = $this->columnExists('plantation_records', 'seedlings_planted');
+        $baselineExpr        = $hasSeedlingsCol ? 'COALESCE(pr.seedlings_planted, 1)' : '1';
+        $hasCountsCols       = $this->columnExists('monitoring_records', 'survived_count')
+            && $this->columnExists('monitoring_records', 'dead_count');
+        $mrSelect            = $hasCountsCols
+            ? 'mr.plantation_record_id, mr.survival_status, mr.survived_count, mr.dead_count'
+            : 'mr.plantation_record_id, mr.survival_status, NULL AS survived_count, NULL AS dead_count';
+
+        $aliveExpr = "CASE
+            WHEN mr_last.survived_count IS NOT NULL OR mr_last.dead_count IS NOT NULL
+                THEN LEAST({$baselineExpr}, GREATEST(COALESCE(mr_last.survived_count, 0), 0))
+            WHEN mr_last.survival_status = 'alive' THEN {$baselineExpr}
+            ELSE 0
+        END";
+        $deadExpr = "CASE
+            WHEN mr_last.survived_count IS NOT NULL OR mr_last.dead_count IS NOT NULL
+                THEN LEAST({$baselineExpr}, GREATEST(COALESCE(mr_last.dead_count, 0), 0))
+            WHEN mr_last.survival_status = 'dead' THEN {$baselineExpr}
+            ELSE 0
+        END";
 
         $row = DB::selectOne(
             "SELECT
-                COUNT(pr.id) AS total_records,
-                COUNT(mr_last.survival_status) AS monitored,
-                COUNT(CASE WHEN mr_last.survival_status = 'alive' THEN 1 END) AS alive_count,
-                COUNT(CASE WHEN mr_last.survival_status = 'dead' THEN 1 END) AS dead_count,
-                COUNT(CASE WHEN {$replacementExpr} IS TRUE THEN 1 END) AS replacement_count
+                COALESCE(SUM({$baselineExpr}), 0) AS total_records,
+                COALESCE(SUM(CASE WHEN mr_last.survival_status IS NOT NULL THEN {$baselineExpr} ELSE 0 END), 0) AS monitored,
+                COALESCE(SUM({$aliveExpr}), 0) AS alive_count,
+                COALESCE(SUM({$deadExpr}), 0) AS dead_count,
+                COALESCE(SUM(CASE WHEN {$replacementExpr} IS TRUE THEN {$baselineExpr} ELSE 0 END), 0) AS replacement_count
             FROM plantation_records pr
             JOIN restoration_sites rs ON rs.id = pr.restoration_site_id AND rs.deleted_at IS NULL
             LEFT JOIN (
-                SELECT mr.plantation_record_id, mr.survival_status,
-                       ROW_NUMBER() OVER (PARTITION BY mr.plantation_record_id ORDER BY mr.monitoring_date DESC) AS rn
+                SELECT {$mrSelect},
+                       ROW_NUMBER() OVER (PARTITION BY mr.plantation_record_id ORDER BY mr.monitoring_date DESC, mr.id DESC) AS rn
                 FROM monitoring_records mr
             ) mr_last ON mr_last.plantation_record_id = pr.id AND mr_last.rn = 1"
         );
@@ -346,9 +402,13 @@ class AnalyticsService
         }
 
         $inventoryPlanted = $this->inventoryPlantedTrees(null);
-        $plantationRecords = \Illuminate\Support\Facades\Schema::hasTable('plantation_records')
-            ? (int) DB::table('plantation_records')->count()
-            : 0;
+        $plantationRecords = 0;
+        if (\Illuminate\Support\Facades\Schema::hasTable('plantation_records')) {
+            $hasSeedlingsCol = $this->columnExists('plantation_records', 'seedlings_planted');
+            $plantationRecords = $hasSeedlingsCol
+                ? (int) DB::table('plantation_records')->selectRaw('COALESCE(SUM(COALESCE(seedlings_planted, 1)), 0) AS total')->value('total')
+                : (int) DB::table('plantation_records')->count();
+        }
         $projectTrees = ($this->columnExists('restoration_projects', 'restoration_site_id')
             && $this->columnExists('restoration_projects', 'trees_planted'))
             ? (int) DB::table('restoration_projects')->sum('trees_planted')
@@ -392,9 +452,12 @@ class AnalyticsService
 
             $recordsBySite = [];
             if (\Illuminate\Support\Facades\Schema::hasTable('plantation_records')) {
-                foreach (DB::table('plantation_records')->whereNotNull('restoration_site_id')->get(['restoration_site_id']) as $pr) {
+                $hasSeedlingsCol = $this->columnExists('plantation_records', 'seedlings_planted');
+                $cols = $hasSeedlingsCol ? ['restoration_site_id', 'seedlings_planted'] : ['restoration_site_id'];
+                foreach (DB::table('plantation_records')->whereNotNull('restoration_site_id')->get($cols) as $pr) {
                     $sid = (int) $pr->restoration_site_id;
-                    $recordsBySite[$sid] = ($recordsBySite[$sid] ?? 0) + 1;
+                    $qty = $hasSeedlingsCol ? max(1, (int) ($pr->seedlings_planted ?? 1)) : 1;
+                    $recordsBySite[$sid] = ($recordsBySite[$sid] ?? 0) + $qty;
                 }
             }
 
@@ -443,9 +506,11 @@ class AnalyticsService
         $bySpecies = [];
 
         if (\Illuminate\Support\Facades\Schema::hasTable('plantation_records')) {
+            $hasSeedlingsCol = $this->columnExists('plantation_records', 'seedlings_planted');
+            $sumExpr = $hasSeedlingsCol ? 'COALESCE(SUM(COALESCE(seedlings_planted, 1)), 0)' : 'COUNT(*)';
             $prRows = DB::table('plantation_records')
                 ->where('restoration_site_id', $siteId)
-                ->selectRaw('species_name, COUNT(*) AS count')
+                ->selectRaw("species_name, {$sumExpr} AS count")
                 ->groupBy('species_name')
                 ->get();
 

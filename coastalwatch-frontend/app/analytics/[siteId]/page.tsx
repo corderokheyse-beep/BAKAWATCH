@@ -263,7 +263,7 @@ export default function SiteAnalyticsPage() {
         )}
 
         {/* ── KPI cards ────────────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 stagger">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 stagger">
           <KpiCard
             label="Survival Rate"
             value={sr.survival_rate == null ? '—' : `${sr.survival_rate}%`}
@@ -273,9 +273,17 @@ export default function SiteAnalyticsPage() {
             bg={sr.survival_rate == null ? 'bg-gray-50' : 'bg-green-50'}
           />
           <KpiCard
+            label="Mortality Rate"
+            value={sr.mortality_rate == null ? '—' : `${sr.mortality_rate}%`}
+            sub={sr.total === 0 ? 'No planting records' : `${sr.dead_count} dead / ${sr.total} total`}
+            icon={AlertTriangle}
+            color={sr.mortality_rate == null ? 'text-gray-400' : 'text-amber-600'}
+            bg={sr.mortality_rate == null ? 'bg-gray-50' : 'bg-amber-50'}
+          />
+          <KpiCard
             label="Total Planted"
             value={totalPlanted.toLocaleString()}
-            sub={sr.total > 0 ? `${sr.total} monitored records` : 'trees planted'}
+            sub={sr.total > 0 ? `${sr.total} baseline seedlings` : 'trees planted'}
             icon={TreePine}
             color="text-primary-600"
             bg="bg-primary-50"

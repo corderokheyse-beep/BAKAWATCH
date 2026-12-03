@@ -25,6 +25,7 @@ class PlantationRecordController extends Controller
         $validated = $request->validate([
             'restoration_site_id' => 'required|exists:restoration_sites,id',
             'species_name'        => 'required|string|max:255',
+            'seedlings_planted'   => 'required|integer|min:1|max:1000000',
             'date_planted'        => 'required|date|before_or_equal:' . now()->addDays(7)->toDateString(),
             // New submissions must use one of the canonical sources. Legacy
             // free-text values remain in the DB and are displayed as-is; only
@@ -101,6 +102,7 @@ class PlantationRecordController extends Controller
             'restoration_site_id' => $site->id,
             'submitted_by'        => $request->user()->id,
             'species_name'        => $validated['species_name'],
+            'seedlings_planted'   => (int) $validated['seedlings_planted'],
             'date_planted'        => $validated['date_planted'],
             'seedling_source'     => $validated['seedling_source'] ?? null,
             'latitude'            => $validated['latitude'],
@@ -177,7 +179,11 @@ class PlantationRecordController extends Controller
     /** field_worker / volunteer — own records + records from active sites */
     public function mine(Request $request): JsonResponse
     {
-        $records = PlantationRecord::with(['site:id,name', 'submitter:id,name'])
+        $records = PlantationRecord::with([
+                'site:id,name',
+                'submitter:id,name',
+                'latestMonitoring:id,plantation_record_id,monitoring_date,survival_status,survived_count,dead_count,growth_stage',
+            ])
             ->where(function($q) use ($request) {
                 $q->where('submitted_by', $request->user()->id)
                   ->orWhereIn('restoration_site_id', function($sub) {
@@ -204,6 +210,7 @@ class PlantationRecordController extends Controller
         $validated = $request->validate([
             'restoration_site_id' => 'sometimes|exists:restoration_sites,id',
             'species_name'        => 'sometimes|string|max:255',
+            'seedlings_planted'   => 'sometimes|required|integer|min:1|max:1000000',
             'date_planted'        => 'sometimes|date|before_or_equal:' . now()->addDays(7)->toDateString(),
             'seedling_source'     => 'sometimes|nullable|string|max:255',
             'latitude'            => 'sometimes|numeric|between:-90,90',
@@ -271,7 +278,10 @@ class PlantationRecordController extends Controller
     /** menro / admin — all records for a site */
     public function bySite(RestorationSite $restorationSite): JsonResponse
     {
-        $records = PlantationRecord::with('submitter:id,name')
+        $records = PlantationRecord::with([
+                'submitter:id,name',
+                'latestMonitoring:id,plantation_record_id,monitoring_date,survival_status,survived_count,dead_count,growth_stage',
+            ])
             ->where('restoration_site_id', $restorationSite->id)
             ->orderBy('date_planted', 'desc')
             ->get();

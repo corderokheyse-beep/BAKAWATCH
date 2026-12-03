@@ -57,9 +57,12 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
   })
 
   const selectedPlantationId = watch('plantation_record_id')
+  const selectedPlantation   = plantationRecords.find(r => r.id === Number(selectedPlantationId))
+  const baselineSeedlings    = selectedPlantation ? Math.max(1, selectedPlantation.seedlings_planted ?? 1) : null
   const survivedVal = Number(watch('survived_count')) || 0
   const deadVal     = Number(watch('dead_count')) || 0
   const totalChecked = survivedVal + deadVal
+  const exceedsBaseline = baselineSeedlings !== null && totalChecked > baselineSeedlings
 
   // Auto-capture GPS on mount
   useEffect(() => {
@@ -99,6 +102,13 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
   }
 
   const onSubmit = async (values: FormValues) => {
+    if (baselineSeedlings !== null && values.survived_count + values.dead_count > baselineSeedlings) {
+      setToastMsg({
+        type: 'error',
+        msg: `Surviving (${values.survived_count}) + dead (${values.dead_count}) seedlings cannot exceed the initial ${baselineSeedlings} seedlings planted.`,
+      })
+      return
+    }
     setSubmitting(true)
     setToastMsg(null)
     try {
@@ -211,12 +221,25 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
 
       {/* Mangrove survival counts (after plantation check-in) */}
       <div className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 space-y-3">
+        {baselineSeedlings !== null && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white rounded-xl px-3 py-2 border border-emerald-100">
+            <span className="text-gray-600">
+              Initial Seedlings Planted: <strong className="text-gray-900">{baselineSeedlings.toLocaleString()}</strong>
+            </span>
+            {selectedPlantation?.latest_monitoring && (
+              <span className="text-gray-500">
+                Previous check: <strong className="text-emerald-700">{selectedPlantation.latest_monitoring.survived_count ?? '—'}</strong> alive · <strong className="text-red-600">{selectedPlantation.latest_monitoring.dead_count ?? '—'}</strong> dead
+              </span>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="label">Mangroves Survived *</label>
             <input
               type="number"
               min={0}
+              max={baselineSeedlings ?? undefined}
               step={1}
               className="input bg-white"
               placeholder="e.g. 45"
@@ -229,6 +252,7 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
             <input
               type="number"
               min={0}
+              max={baselineSeedlings ?? undefined}
               step={1}
               className="input bg-white"
               placeholder="e.g. 5"
@@ -237,14 +261,24 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
             {errors.dead_count && <p className="err-msg">{errors.dead_count.message}</p>}
           </div>
         </div>
-        {totalChecked > 0 && (
+        {exceedsBaseline && (
+          <p className="text-xs font-semibold text-red-600">
+            Surviving + dead ({totalChecked}) cannot exceed the initial {baselineSeedlings} seedlings planted.
+          </p>
+        )}
+        {totalChecked > 0 && !exceedsBaseline && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-emerald-100">
             <span className="text-gray-600">
-              Total Checked: <strong className="text-gray-900">{totalChecked}</strong> ({survivedVal} survived · {deadVal} dead)
+              Remaining Living: <strong className="text-gray-900">{survivedVal}</strong> · Dead: <strong className="text-red-600">{deadVal}</strong>
             </span>
-            <span className="font-bold text-emerald-700 bg-white px-2.5 py-0.5 rounded-full border border-emerald-200">
-              {Math.round((survivedVal / totalChecked) * 100)}% Survival Rate
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-emerald-700 bg-white px-2.5 py-0.5 rounded-full border border-emerald-200">
+                {Math.round((survivedVal / (baselineSeedlings ?? totalChecked)) * 1000) / 10}% Survival
+              </span>
+              <span className="font-bold text-red-600 bg-white px-2.5 py-0.5 rounded-full border border-red-200">
+                {Math.round((deadVal / (baselineSeedlings ?? totalChecked)) * 1000) / 10}% Mortality
+              </span>
+            </div>
           </div>
         )}
       </div>

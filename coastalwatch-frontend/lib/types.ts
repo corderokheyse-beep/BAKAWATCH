@@ -242,6 +242,7 @@ export interface PlantationRecord {
   restoration_site_id: number
   submitted_by: number
   species_name: string
+  seedlings_planted?: number | null
   date_planted: string
   seedling_source?: string
   image_url?: string
@@ -259,6 +260,7 @@ export interface PlantationRecord {
   created_at: string
   site?: Pick<RestorationSite, 'id' | 'name'>
   submitter?: Pick<User, 'id' | 'name'>
+  latest_monitoring?: MonitoringRecord | null
 }
 
 export type SurvivalStatus = 'alive' | 'dead'
@@ -363,9 +365,11 @@ export interface GeneratedReport {
 
 export interface SurvivalRateData {
   total: number
+  initial_seedlings?: number
   alive_count: number
   dead_count: number
   survival_rate: number | null
+  mortality_rate?: number | null
   // Transparency / methodology fields (added Phase 2a)
   numerator?: number
   denominator?: number

@@ -28,6 +28,10 @@ const FALLBACK_SPECIES = [
 const schema = z.object({
   restoration_site_id: z.coerce.number({ required_error: 'Select a site' }).positive('Select a site'),
   species_name:        z.string().min(2, 'Species name required'),
+  seedlings_planted:   z.coerce
+    .number({ required_error: 'Enter number of seedlings planted', invalid_type_error: 'Enter a whole number' })
+    .int('Must be a whole number')
+    .min(1, 'Must be at least 1 seedling'),
   date_planted:        z.string().min(1, 'Date required'),
   time_planted:        z.string().optional(),
   seedling_source:     z.string().min(1, 'Seedling source is required'),
@@ -137,6 +141,7 @@ export default function PlantationForm({ sites, onSuccess }: Props) {
     const fields: Record<string, string> = {
       restoration_site_id: String(values.restoration_site_id),
       species_name:        values.species_name,
+      seedlings_planted:   String(values.seedlings_planted),
       date_planted:        datePlanted,
       latitude:            String(values.latitude),
       longitude:           String(values.longitude),
@@ -249,6 +254,22 @@ export default function PlantationForm({ sites, onSuccess }: Props) {
           </select>
           {errors.seedling_source && <p className="err-msg">{errors.seedling_source.message}</p>}
         </div>
+      </div>
+
+      <div>
+        <label className="label">Number of Seedlings Planted *</label>
+        <input
+          type="number"
+          min={1}
+          step={1}
+          className="input"
+          placeholder="e.g. 100"
+          {...register('seedlings_planted')}
+        />
+        <p className="text-xs text-gray-400 mt-1">
+          Initial planting population used as the baseline for survival and mortality monitoring.
+        </p>
+        {errors.seedlings_planted && <p className="err-msg">{errors.seedlings_planted.message}</p>}
       </div>
 
       {/* GPS auto-fill location */}
