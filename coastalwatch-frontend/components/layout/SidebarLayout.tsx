@@ -255,6 +255,7 @@ function SidebarContent({
               {isProfileActive && <ChevronRight className="w-3.5 h-3.5 ml-auto text-[#1a4731]/50" />}
             </Link>
             <button
+              type="button"
               onClick={onLogout}
               className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-white/75 hover:text-white hover:bg-white/15 hover:translate-x-0.5 transition-all duration-150"
             >
@@ -281,6 +282,7 @@ export default function SidebarLayout({ children, title, subtitle }: SidebarLayo
   const { user, logout } = useAuth()
   const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
   const navLinks = getNavLinks(user?.role)
   const pathname = usePathname()
   const headerMeta = resolveHeaderMeta(pathname, title, subtitle)
@@ -302,7 +304,7 @@ export default function SidebarLayout({ children, title, subtitle }: SidebarLayo
           navLinks={navLinks}
           user={user}
           onClose={() => {}}
-          onLogout={handleLogout}
+          onLogout={() => setConfirmLogoutOpen(true)}
         />
       </aside>
 
@@ -341,7 +343,7 @@ export default function SidebarLayout({ children, title, subtitle }: SidebarLayo
               navLinks={navLinks}
               user={user}
               onClose={() => setMobileOpen(false)}
-              onLogout={handleLogout}
+              onLogout={() => { setMobileOpen(false); setConfirmLogoutOpen(true) }}
             />
           </aside>
         </div>
@@ -403,6 +405,47 @@ export default function SidebarLayout({ children, title, subtitle }: SidebarLayo
       <Suspense fallback={null}>
         <MobileBottomNav navLinks={navLinks} />
       </Suspense>
+
+      {/* ── Logout Confirmation Modal ── */}
+      {confirmLogoutOpen && (
+        <div
+          className="fixed inset-0 z-[1100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setConfirmLogoutOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-xl border border-gray-100 w-full max-w-sm p-6 space-y-4"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                <LogOut className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900">Sign out of BAKAWATCH?</h2>
+                <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                  You will be signed out of your account and returned to the home page.
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmLogoutOpen(false)}
+                className="btn-secondary flex-1 text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => { setConfirmLogoutOpen(false); void handleLogout() }}
+                className="btn-danger flex-1 text-sm"
+              >
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   )

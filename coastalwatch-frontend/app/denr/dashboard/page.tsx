@@ -88,15 +88,24 @@ export default function DenrDashboardPage() {
           <div className="reveal lg:col-span-3 bg-white rounded-2xl border border-gray-100 shadow-card overflow-hidden flex flex-col">
             <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between shrink-0">
               <div>
-                <p className="text-sm font-bold text-gray-900">Restoration Sites Map</p>
-                <p className="text-xs text-gray-400 mt-0.5">All sites in Gloria, Oriental Mindoro</p>
+                <p className="text-sm font-bold text-gray-900">Restoration Sites Map Preview</p>
+                <p className="text-xs text-gray-400 mt-0.5">All sites in Gloria, Oriental Mindoro · Click a site to view analytics</p>
               </div>
-              <Link href="/sites" className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700">
-                All sites <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
+              <div className="flex items-center gap-3">
+                <Link href="/map" className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800">
+                  <MapPin className="w-3.5 h-3.5" /> Live Map
+                </Link>
+                <Link href="/sites" className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700">
+                  All sites <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
-            <div className="flex-1 min-h-[320px]">
-              <SitePolygonMap sites={sites} height="100%" />
+            <div className="h-[380px] sm:h-[420px] w-full">
+              <SitePolygonMap
+                sites={sites}
+                height="100%"
+                onSiteClick={(site) => router.push(`/analytics/${site.id}`)}
+              />
             </div>
           </div>
 
