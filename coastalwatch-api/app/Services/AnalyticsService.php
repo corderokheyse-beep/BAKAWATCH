@@ -423,21 +423,87 @@ class AnalyticsService
 
     public function speciesDistribution(int $siteId): array
     {
-        $rows = DB::select(
-            "SELECT species_name,
-                    COUNT(*) AS count,
-                    ROUND(CAST(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () AS NUMERIC), 2) AS percentage
-             FROM plantation_records
-             WHERE restoration_site_id = ?
-             GROUP BY species_name",
-            [$siteId]
-        );
+        $bySpecies = [];
 
-        return array_map(fn($r) => [
-            'species_name' => $r->species_name,
-            'count'        => (int) $r->count,
-            'percentage'   => round((float) $r->percentage, 2),
-        ], $rows);
+        if (\Illuminate\Support\Facades\Schema::hasTable('plantation_records')) {
+            $prRows = DB::table('plantation_records')
+                ->where('restoration_site_id', $siteId)
+                ->selectRaw('species_name, COUNT(*) AS count')
+                ->groupBy('species_name')
+                ->get();
+
+            foreach ($prRows as $r) {
+                $name = trim((string) $r->species_name);
+                if ($name === '') {
+                    continue;
+                }
+                $bySpecies[$name] = [
+                    'plantation' => (int) $r->count,
+                    'inventory'  => 0,
+                ];
+            }
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('seedling_inventories')) {
+            $ledgerByEntry = [];
+            if (\Illuminate\Support\Facades\Schema::hasTable('inventory_movements')) {
+                $mvRows = DB::table('inventory_movements')
+                    ->selectRaw("seedling_inventory_id, SUM(CASE WHEN type = 'planted_out' THEN -quantity ELSE 0 END) AS ledger_planted")
+                    ->groupBy('seedling_inventory_id')
+                    ->get();
+                foreach ($mvRows as $m) {
+                    $ledgerByEntry[(int) $m->seedling_inventory_id] = max(0, (int) $m->ledger_planted);
+                }
+            }
+
+            $siRows = DB::table('seedling_inventories')
+                ->where('restoration_site_id', $siteId)
+                ->get(['id', 'species_name', 'quantity_planted']);
+
+            foreach ($siRows as $si) {
+                $name = trim((string) $si->species_name);
+                if ($name === '') {
+                    continue;
+                }
+                $eid = (int) $si->id;
+                $planted = array_key_exists($eid, $ledgerByEntry)
+                    ? $ledgerByEntry[$eid]
+                    : max(0, (int) ($si->quantity_planted ?? 0));
+                if ($planted <= 0) {
+                    continue;
+                }
+                if (! isset($bySpecies[$name])) {
+                    $bySpecies[$name] = ['plantation' => 0, 'inventory' => 0];
+                }
+                $bySpecies[$name]['inventory'] += $planted;
+            }
+        }
+
+        $counts = [];
+        foreach ($bySpecies as $name => $sources) {
+            $count = max($sources['plantation'], $sources['inventory']);
+            if ($count > 0) {
+                $counts[$name] = $count;
+            }
+        }
+
+        if (empty($counts)) {
+            return [];
+        }
+
+        arsort($counts);
+        $total = array_sum($counts);
+
+        $result = [];
+        foreach ($counts as $name => $count) {
+            $result[] = [
+                'species_name' => $name,
+                'count'        => $count,
+                'percentage'   => $total > 0 ? round($count * 100.0 / $total, 2) : 0.0,
+            ];
+        }
+
+        return $result;
     }
 
     public function monthlyGrowthTrend(int $siteId): array

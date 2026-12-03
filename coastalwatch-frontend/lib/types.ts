@@ -401,6 +401,7 @@ export interface EcosystemAveragePoint {
 
 export interface SiteAnalytics {
   site?: RestorationSite
+  total_planted?: number
   survival_rate: SurvivalRateData
   species_distribution: SpeciesDistributionItem[]
   monthly_growth_trend: GrowthTrendPoint[]

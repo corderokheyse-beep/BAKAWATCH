@@ -125,8 +125,14 @@ class AnalyticsController extends Controller
             $eventAccomplishments = [];
         }
 
+        $plantedBySite = $this->analytics->plantedTreesBySite();
+        $totalPlanted  = $plantedBySite[$restorationSite->id] ?? 0;
+        $siteData      = $restorationSite->load('speciesList:id,scientific_name,local_name')->toArray();
+        $siteData['plantation_count'] = $totalPlanted;
+
         return response()->json([
-            'site'                       => $restorationSite->load('speciesList:id,scientific_name,local_name'),
+            'site'                       => $siteData,
+            'total_planted'              => $totalPlanted,
             'survival_rate'              => $this->analytics->survivalRate($restorationSite->id),
             'survival_by_species'        => $this->analytics->survivalBySpecies($restorationSite->id),
             'growth_stage_distribution'  => $this->analytics->growthStageDistribution($restorationSite->id),

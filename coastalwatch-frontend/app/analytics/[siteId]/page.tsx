@@ -216,6 +216,7 @@ export default function SiteAnalyticsPage() {
   )
 
   const sr  = analytics.survival_rate
+  const totalPlanted = analytics.total_planted ?? site?.plantation_count ?? sr.total
   const eco = analytics.ecosystem_monthly_averages ?? []
   const siteName = site?.name ?? `Site #${id}`
   const accent = siteAccent(site?.id ?? id ?? siteName)
@@ -273,8 +274,8 @@ export default function SiteAnalyticsPage() {
           />
           <KpiCard
             label="Total Planted"
-            value={sr.total.toLocaleString()}
-            sub="plantation records"
+            value={totalPlanted.toLocaleString()}
+            sub={sr.total > 0 ? `${sr.total} monitored records` : 'trees planted'}
             icon={TreePine}
             color="text-primary-600"
             bg="bg-primary-50"
