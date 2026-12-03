@@ -347,60 +347,65 @@ class AnalyticsService
      */
     public function plantedTreesBySite(): array
     {
-        $movements = DB::table('inventory_movements')
-            ->selectRaw(
-                "seedling_inventory_id,
-                 SUM(CASE WHEN type = 'planted_out' THEN -quantity ELSE 0 END) AS ledger_planted"
-            )
-            ->groupBy('seedling_inventory_id');
+        try {
+            $ledgerByEntry = [];
+            if (\Illuminate\Support\Facades\Schema::hasTable('inventory_movements')) {
+                foreach (DB::table('inventory_movements')->get(['seedling_inventory_id', 'type', 'quantity']) as $m) {
+                    $eid = (int) $m->seedling_inventory_id;
+                    if (! array_key_exists($eid, $ledgerByEntry)) {
+                        $ledgerByEntry[$eid] = 0;
+                    }
+                    if ($m->type === 'planted_out') {
+                        $ledgerByEntry[$eid] += -(int) $m->quantity;
+                    }
+                }
+            }
 
-        $inventoryBySite = DB::table('seedling_inventories as si')
-            ->leftJoinSub($movements, 'movement_totals', function ($join) {
-                $join->on('si.id', '=', 'movement_totals.seedling_inventory_id');
-            })
-            ->whereNotNull('si.restoration_site_id')
-            ->select('si.restoration_site_id')
-            ->selectRaw(
-                "COALESCE(SUM(CASE WHEN movement_totals.seedling_inventory_id IS NOT NULL
-                          THEN movement_totals.ledger_planted ELSE si.quantity_planted END), 0) AS total_planted"
-            )
-            ->groupBy('si.restoration_site_id')
-            ->get()
-            ->pluck('total_planted', 'restoration_site_id')
-            ->map(fn ($v) => max(0, (int) $v))
-            ->all();
+            $inventoryBySite = [];
+            if (\Illuminate\Support\Facades\Schema::hasTable('seedling_inventories')) {
+                foreach (DB::table('seedling_inventories')->whereNotNull('restoration_site_id')->get(['id', 'restoration_site_id', 'quantity_planted']) as $si) {
+                    $sid = (int) $si->restoration_site_id;
+                    $eid = (int) $si->id;
+                    $planted = array_key_exists($eid, $ledgerByEntry)
+                        ? $ledgerByEntry[$eid]
+                        : (int) ($si->quantity_planted ?? 0);
+                    $inventoryBySite[$sid] = ($inventoryBySite[$sid] ?? 0) + max(0, $planted);
+                }
+            }
 
-        $recordsBySite = DB::table('plantation_records')
-            ->whereNotNull('restoration_site_id')
-            ->select('restoration_site_id', DB::raw('COUNT(*) AS total'))
-            ->groupBy('restoration_site_id')
-            ->get()
-            ->pluck('total', 'restoration_site_id')
-            ->map(fn ($v) => (int) $v)
-            ->all();
+            $recordsBySite = [];
+            if (\Illuminate\Support\Facades\Schema::hasTable('plantation_records')) {
+                foreach (DB::table('plantation_records')->whereNotNull('restoration_site_id')->get(['restoration_site_id']) as $pr) {
+                    $sid = (int) $pr->restoration_site_id;
+                    $recordsBySite[$sid] = ($recordsBySite[$sid] ?? 0) + 1;
+                }
+            }
 
-        $projectsBySite = DB::table('restoration_projects')
-            ->whereNotNull('restoration_site_id')
-            ->select('restoration_site_id', DB::raw('COALESCE(SUM(trees_planted), 0) AS total'))
-            ->groupBy('restoration_site_id')
-            ->get()
-            ->pluck('total', 'restoration_site_id')
-            ->map(fn ($v) => (int) $v)
-            ->all();
+            $projectsBySite = [];
+            if ($this->columnExists('restoration_projects', 'restoration_site_id') && $this->columnExists('restoration_projects', 'trees_planted')) {
+                foreach (DB::table('restoration_projects')->whereNotNull('restoration_site_id')->get(['restoration_site_id', 'trees_planted']) as $rp) {
+                    $sid = (int) $rp->restoration_site_id;
+                    $projectsBySite[$sid] = ($projectsBySite[$sid] ?? 0) + (int) ($rp->trees_planted ?? 0);
+                }
+            }
 
-        $siteIds = array_unique(array_merge(
-            array_keys($inventoryBySite),
-            array_keys($recordsBySite),
-            array_keys($projectsBySite),
-        ));
+            $siteIds = array_unique(array_merge(
+                array_keys($inventoryBySite),
+                array_keys($recordsBySite),
+                array_keys($projectsBySite),
+            ));
 
-        $result = [];
-        foreach ($siteIds as $siteId) {
-            $id = (int) $siteId;
-            $result[$id] = max($inventoryBySite[$id] ?? 0, $recordsBySite[$id] ?? 0) + ($projectsBySite[$id] ?? 0);
+            $result = [];
+            foreach ($siteIds as $siteId) {
+                $id = (int) $siteId;
+                $result[$id] = max($inventoryBySite[$id] ?? 0, $recordsBySite[$id] ?? 0) + ($projectsBySite[$id] ?? 0);
+            }
+
+            return $result;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('plantedTreesBySite failed: ' . $e->getMessage());
+            return [];
         }
-
-        return $result;
     }
 
     /**
