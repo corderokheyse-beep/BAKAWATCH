@@ -110,10 +110,19 @@ export default function MyPlantationsPage() {
             { icon: MapPin, label: `${siteOptions.length} sites` },
           ]}
           actions={(
-            <Link href="/plantation/new" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
-              <Plus className="w-4 h-4" />
-              New Record
-            </Link>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => router.back()}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/25"
+              >
+                Cancel
+              </button>
+              <Link href="/plantation/new" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+                <Plus className="w-4 h-4" />
+                New Record
+              </Link>
+            </div>
           )}
         />
 
