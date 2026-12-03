@@ -120,10 +120,85 @@ const ZONATION: Record<string, ZonationEntry> = {
   'xylocarpus moluccensis':      { zone: 'Landward / Rocky-Sandy Littoral',     simple: 'Landward',                 habitat: 'Well-drained rocky or sandy substrates in upper littoral and beach borders.' },
 }
 
-/** Resolve the tidal zonation for a species by its scientific name. */
+// Fallback mapping from common Philippine local / legacy inventory names
+// to their lowercased scientific name in ZONATION.
+const LOCAL_TO_SCIENTIFIC: Record<string, string> = {
+  'api-api':                   'avicennia alba',
+  'apiapi':                    'avicennia alba',
+  'bungalon':                  'avicennia marina',
+  'bungalon / apiapi / miapi': 'avicennia marina',
+  'miapi':                     'avicennia officinalis',
+  'pagatpat':                  'sonneratia alba',
+  'pedada':                    'sonneratia caseolaris',
+  'bakauan bato':              'rhizophora stylosa',
+  'bakhaw bato':               'rhizophora stylosa',
+  'bakauan babae':             'rhizophora mucronata',
+  'bakhaw babae':              'rhizophora mucronata',
+  'bakauan lalaki':            'rhizophora apiculata',
+  'bakhaw lalaki':             'rhizophora apiculata',
+  'pototan':                   'bruguiera gymnorrhiza',
+  'busain':                    'bruguiera gymnorrhiza',
+  'pototan / busain':          'bruguiera gymnorrhiza',
+  'pototan lalaki':            'bruguiera cylindrica',
+  'langarai':                  'bruguiera parviflora',
+  'tangal':                    'ceriops tagal',
+  'tungog':                    'ceriops tagal',
+  'malatangal':                'ceriops decandra',
+  'tabao':                     'lumnitzera racemosa',
+  'culasi':                    'lumnitzera racemosa',
+  'sagasa':                    'lumnitzera littorea',
+  'saging-saging':             'aegiceras corniculatum',
+  'tinduk-tindukan':           'aegiceras corniculatum',
+  'nipa':                      'nypa fruticans',
+  'sasa':                      'nypa fruticans',
+  'tabigi':                    'xylocarpus granatum',
+  'piagau':                    'xylocarpus moluccensis',
+  'dungon late':               'heritiera littoralis',
+  'buta-buta':                 'excoecaria agallocha',
+  'bantigue':                  'pemphis acidula',
+  'nilad':                     'scyphiphora hydrophyllacea',
+  'gapas-gapas':               'camptostemon philippinensis',
+  'tawalis':                   'osbornia octodonta',
+  'diliwariw':                 'acanthus ilicifolius',
+  'lagolo':                    'acrostichum aureum',
+}
+
+/**
+ * Resolve an inventory record's species_name (scientific or legacy local name)
+ * to the matching scientific_name from the species list, if available.
+ */
+export function resolveSpeciesScientificName(
+  speciesName: string,
+  speciesList: { scientific_name: string; local_name?: string | null }[],
+): string {
+  const trimmed = speciesName.trim()
+  if (!trimmed) return ''
+  const lower = trimmed.toLowerCase()
+
+  const exactSci = speciesList.find(sp => sp.scientific_name.trim().toLowerCase() === lower)
+  if (exactSci) return exactSci.scientific_name
+
+  const mappedSci = LOCAL_TO_SCIENTIFIC[lower]
+  if (mappedSci) {
+    const byAlias = speciesList.find(sp => sp.scientific_name.trim().toLowerCase() === mappedSci)
+    if (byAlias) return byAlias.scientific_name
+  }
+
+  const byLocal = speciesList.find(sp => {
+    const local = sp.local_name?.trim().toLowerCase()
+    if (!local) return false
+    return local === lower || local.split('/').some(part => part.trim() === lower)
+  })
+  if (byLocal) return byLocal.scientific_name
+
+  return trimmed
+}
+
+/** Resolve the tidal zonation for a species by scientific name or common local name. */
 export function getZonation(scientificName?: string | null): ZonationEntry | null {
   if (!scientificName) return null
-  return ZONATION[scientificName.trim().toLowerCase()] ?? null
+  const key = scientificName.trim().toLowerCase()
+  return ZONATION[key] ?? (LOCAL_TO_SCIENTIFIC[key] ? ZONATION[LOCAL_TO_SCIENTIFIC[key]] : null) ?? null
 }
 
 /** Short (detailed) zone label (or an em dash) for table cells. */

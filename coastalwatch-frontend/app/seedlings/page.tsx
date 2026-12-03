@@ -16,7 +16,7 @@ import type {
   SeedlingInventory, RestorationSite, SeedlingSummaryItem, MangroveSpecies, Nursery,
 } from '@/lib/types'
 import { formatDate } from '@/lib/utils'
-import { zonationLabel, getZonation, ZONE_DESCRIPTIONS } from '@/lib/mangrove-zonation'
+import { zonationLabel, getZonation, ZONE_DESCRIPTIONS, resolveSpeciesScientificName } from '@/lib/mangrove-zonation'
 import { fetchInventoryPeriodSummary } from '@/lib/mangrove-api'
 import type { InventoryPeriodSummary } from '@/lib/types'
 import InventoryMovementsPanel, { type LedgerTotals } from '@/components/inventory/InventoryMovementsPanel'
@@ -165,7 +165,7 @@ export default function SeedlingsPage() {
     setSpeciesRows([])
     setForm({
       restoration_site_id: String(item.restoration_site_id ?? ''),
-      species_name:      item.species_name,
+      species_name:      resolveSpeciesScientificName(item.species_name, species),
       source_nursery:    item.source_nursery ?? '',
       date_received:     item.date_received,
       beginning_stock:   String(item.beginning_stock ?? 0),
@@ -364,6 +364,54 @@ export default function SeedlingsPage() {
   }
 
   const handleSave = () => (editing ? handleUpdate() : handleCreate())
+
+  /** Shared species dropdown + auto-filled zonation field for both Add and Update Inventory. */
+  function renderSpeciesAndZonationFields() {
+    const z = getZonation(form.species_name)
+    const hasMatchingOption = !form.species_name || species.some(sp => sp.scientific_name === form.species_name)
+
+    return (
+      <>
+        <div>
+          <label className="label">Mangrove Species *</label>
+          <select
+            className={cn('input', errors.species_name && 'border-red-300')}
+            value={form.species_name}
+            onChange={e => {
+              setForm(f => ({ ...f, species_name: e.target.value }))
+              setErrors(x => ({ ...x, species_name: undefined }))
+            }}
+          >
+            <option value="" disabled>Select species</option>
+            {!hasMatchingOption && (
+              <option value={form.species_name}>{form.species_name}</option>
+            )}
+            {species.map(sp => (
+              <option key={sp.id} value={sp.scientific_name}>
+                {sp.scientific_name}{sp.local_name ? ` / ${sp.local_name}` : ''}
+              </option>
+            ))}
+          </select>
+          {errors.species_name && <p className="err-msg">{errors.species_name}</p>}
+        </div>
+
+        <div>
+          <label className="label">Zonation</label>
+          <input
+            className="input bg-gray-50 text-gray-700"
+            value={z ? z.simple : (form.species_name ? 'No zonation recorded' : '')}
+            placeholder="Auto-filled from the selected species"
+            readOnly
+          />
+          {z && (
+            <p className="text-[11px] text-gray-500 mt-1 leading-snug">
+              {ZONE_DESCRIPTIONS[z.simple]}
+            </p>
+          )}
+        </div>
+      </>
+    )
+  }
 
   if (authLoading || loading) return (
     <SidebarLayout title="Inventory" subtitle="Track seedlings from nursery to planting">
@@ -860,39 +908,7 @@ export default function SeedlingsPage() {
                     {errors.date_received && <p className="err-msg">{errors.date_received}</p>}
                   </div>
 
-                  <div>
-                    <label className="label">Mangrove Species *</label>
-                    <select
-                      className={cn('input', errors.species_name && 'border-red-300')}
-                      value={form.species_name}
-                      onChange={e => { setForm(f => ({ ...f, species_name: e.target.value })); setErrors(x => ({ ...x, species_name: undefined })) }}
-                    >
-                      <option value="" disabled>Select species</option>
-                      {species.map(sp => (
-                        <option key={sp.id} value={sp.scientific_name}>
-                          {sp.scientific_name}{sp.local_name ? ` / ${sp.local_name}` : ''}
-                        </option>
-                      ))}
-                    </select>
-                    {errors.species_name && <p className="err-msg">{errors.species_name}</p>}
-                  </div>
-                  {/* Zonation — auto-populated from selected species */}
-                  {(() => {
-                    const z = getZonation(form.species_name)
-                    return (
-                      <div>
-                        <label className="label">Zonation</label>
-                        <input className="input bg-gray-50 text-gray-700"
-                          value={z ? z.simple : (form.species_name ? '—' : '')}
-                          placeholder="Auto-filled from the selected species" readOnly />
-                        {z && (
-                          <p className="text-[11px] text-gray-500 mt-1 leading-snug">
-                            {ZONE_DESCRIPTIONS[z.simple]}
-                          </p>
-                        )}
-                      </div>
-                    )
-                  })()}
+                  {renderSpeciesAndZonationFields()}
                   <div className="grid grid-cols-3 gap-3">
                     {([
                       { key: 'quantity_received' as const, label: 'Received *', min: 1 },
@@ -952,57 +968,7 @@ export default function SeedlingsPage() {
                   </div>
 
                   {/* Mangrove species — single-select dropdown (1 species per entry) */}
-                  <div>
-                    <label className="label">Mangrove Species *</label>
-                    <select
-                      className={cn('input', errors.species_name && 'border-red-300')}
-                      value={form.species_name}
-                      onChange={e => { setForm(f => ({ ...f, species_name: e.target.value })); setErrors(x => ({ ...x, species_name: undefined })) }}
-                    >
-                      <option value="" disabled>Select species</option>
-                      {species.map(sp => (
-                        <option key={sp.id} value={sp.scientific_name}>
-                          {sp.scientific_name}{sp.local_name ? ` / ${sp.local_name}` : ''}
-                        </option>
-                      ))}
-                    </select>
-                    {errors.species_name && <p className="err-msg">{errors.species_name}</p>}
-                  </div>
-                  {/* Zonation — auto-populated from selected species */}
-                  {(() => {
-                    const z = getZonation(form.species_name)
-                    return (
-                      <div>
-                        <label className="label">Zonation</label>
-                        <input className="input bg-gray-50 text-gray-700"
-                          value={z ? z.simple : (form.species_name ? '—' : '')}
-                          placeholder="Auto-filled from the selected species" readOnly />
-                        {z && (
-                          <p className="text-[11px] text-gray-500 mt-1 leading-snug">
-                            {ZONE_DESCRIPTIONS[z.simple]}
-                          </p>
-                        )}
-                      </div>
-                    )
-                  })()}
-
-                  {/* Zonation — auto from the selected species, with description */}
-                  {(() => {
-                    const z = getZonation(form.species_name)
-                    return (
-                      <div>
-                        <label className="label">Zonation</label>
-                        <input className="input bg-gray-50 text-gray-700"
-                          value={z ? z.simple : (form.species_name ? '—' : '')}
-                          placeholder="Auto-filled from the selected species" readOnly />
-                        {z && (
-                          <p className="text-[11px] text-gray-500 mt-1 leading-snug">
-                            {ZONE_DESCRIPTIONS[z.simple]}
-                          </p>
-                        )}
-                      </div>
-                    )
-                  })()}
+                  {renderSpeciesAndZonationFields()}
 
                   {/* Beginning stock */}
                   <StepperField label="Beginning Stock" value={form.beginning_stock} min={0}
