@@ -293,9 +293,9 @@ export default function NewReportPage() {
         />
 
         <form onSubmit={handleSubmit(onSubmit)}>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
 
-          {/* === Left column: details + submit ================================ */}
+          {/* === Left column: details + photo & species detection ============= */}
           <div className="space-y-5">
 
           {/* -- Report Details -------------------------------------------------- */}
@@ -352,12 +352,7 @@ export default function NewReportPage() {
             </div>
           </div>
 
-          </div>{/* === end left column === */}
-
-          {/* === Right column: photo + AI species detection + location ========= */}
-          <div className="space-y-5">
-
-          {/* -- Photo + AI Species Detection ------------------------------------ */}
+          {/* -- Photo + AI Species Detection (under Landmark / Barangay) ------ */}
           <div className="card space-y-4">
             <div>
               <h2 className="font-semibold text-gray-800">Photo & Species Detection</h2>
@@ -598,13 +593,19 @@ export default function NewReportPage() {
 
           </div>
 
-          {/* -- Location (right column, balanced below photo) ------------------- */}
-          <div className="card space-y-3">
-            <h2 className="font-semibold text-gray-800">Location *</h2>
-            <LocationPicker latitude={lat} longitude={lng}
-              onChange={(la, lo) => { setLat(la); setLng(lo) }} />
-          </div>
+          </div>{/* === end left column === */}
 
+          {/* === Right column: expanded Location map ========================== */}
+          <div className="h-full">
+            <div className="card space-y-3 h-full flex flex-col">
+              <h2 className="font-semibold text-gray-800">Location *</h2>
+              <LocationPicker
+                latitude={lat}
+                longitude={lng}
+                mapHeight="620px"
+                onChange={(la, lo) => { setLat(la); setLng(lo) }}
+              />
+            </div>
           </div>{/* === end right column === */}
           </div>{/* === end grid === */}
 

@@ -10,9 +10,10 @@ interface LocationPickerProps {
   latitude: number | null
   longitude: number | null
   onChange: (lat: number, lng: number) => void
+  mapHeight?: string
 }
 
-export default function LocationPicker({ latitude, longitude, onChange }: LocationPickerProps) {
+export default function LocationPicker({ latitude, longitude, onChange, mapHeight = '300px' }: LocationPickerProps) {
   const [gpsStatus, setGpsStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [gpsError, setGpsError] = useState('')
   const manuallyPicked = useRef(false)
@@ -99,9 +100,9 @@ export default function LocationPicker({ latitude, longitude, onChange }: Locati
         </button>
       </div>
       {gpsError && <p role="status" className="text-xs text-amber-700">{gpsError}</p>}
-      <div className="rounded-xl overflow-hidden border border-gray-200">
+      <div className="rounded-xl overflow-hidden border border-gray-200 flex-1">
         <MapView
-          height="300px"
+          height={mapHeight}
           onMapClick={handleMapClick}
           marker={latitude != null && longitude != null ? { lat: latitude, lng: longitude } : null}
         />
