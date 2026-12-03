@@ -100,7 +100,7 @@ export default function DenrDashboardPage() {
                 </Link>
               </div>
             </div>
-            <div className="h-[380px] sm:h-[420px] w-full">
+            <div className="h-[460px] sm:h-[480px] w-full">
               <SitePolygonMap
                 sites={sites}
                 height="100%"

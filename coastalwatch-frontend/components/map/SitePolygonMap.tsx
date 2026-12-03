@@ -588,8 +588,8 @@ export default function SitePolygonMap({
         }
       `}</style>
 
-      <div className="relative">
-        <div className="relative" style={{ height }}>
+      <div className="relative overflow-hidden" style={{ height }}>
+        <div className="relative h-full">
         <div ref={containerRef} style={{ height: '100%' }} className="w-full" />
 
         {/* ── Mangrove-area draw tool (editable, single-site detail map) ──── */}
