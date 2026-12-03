@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { submitMonitoringRecord } from '@/lib/mangrove-api'
 import type { PlantationRecord } from '@/lib/types'
 import { enqueueDraft, isNetworkError } from '@/lib/offline-queue'
+import { formatDate } from '@/lib/utils'
 import { MapPin, Loader2, CheckCircle2, ClipboardList, AlertTriangle } from 'lucide-react'
 import PhotoCapture from '@/components/ui/PhotoCapture'
 
@@ -156,7 +157,7 @@ export default function MonitoringForm({ plantationRecords, preselectedId, onSuc
           <option value="">Select a plantation record…</option>
           {plantationRecords.map(r => (
             <option key={r.id} value={r.id}>
-              #{r.id} — {r.species_name} (planted {r.date_planted})
+              #{r.id} — {r.species_name} (planted {formatDate(r.date_planted)})
             </option>
           ))}
         </select>
