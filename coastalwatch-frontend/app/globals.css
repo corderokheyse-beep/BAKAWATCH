@@ -12,10 +12,20 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-family: "Century Gothic", CenturyGothic, "Didact Gothic", AppleGothic, sans-serif;
+    overflow-x: hidden;
+    max-width: 100%;
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     @apply bg-[#f3f7f4] text-gray-900 font-sans;
     font-family: "Century Gothic", CenturyGothic, "Didact Gothic", AppleGothic, sans-serif;
+    overflow-x: hidden;
+    max-width: 100%;
+    touch-action: pan-x pan-y;
+  }
+  .leaflet-container {
+    touch-action: none !important;
   }
   ::-webkit-scrollbar { width: 5px; height: 5px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -75,7 +85,7 @@
   /* ── Cards ───────────────────────────────────────────────────────────────── */
   .card {
     @apply bg-white rounded-2xl border border-emerald-950/[0.06]
-           shadow-[0_2px_8px_rgba(6,78,59,0.05),0_1px_2px_rgba(0,0,0,0.04)] p-5;
+           shadow-[0_2px_8px_rgba(6,78,59,0.05),0_1px_2px_rgba(0,0,0,0.04)] p-4 sm:p-5;
   }
   .card-hover {
     @apply card hover:shadow-[0_8px_22px_rgba(6,78,59,0.10)] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer;
@@ -92,7 +102,7 @@
 
   /* ── Form controls ───────────────────────────────────────────────────────── */
   .input {
-    @apply w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm text-gray-900
+    @apply w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-gray-900
            placeholder:text-gray-400
            shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]
            focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-400
@@ -117,7 +127,7 @@
   .table-cell { @apply px-4 py-3.5 text-sm text-gray-700; }
 
   /* ── Layout helpers ──────────────────────────────────────────────────────── */
-  .page-container { @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5; }
+  .page-container { @apply w-full min-w-0 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5; }
   .page-title     { @apply text-2xl font-bold text-gray-900 tracking-tight; }
   .page-subtitle  { @apply text-sm text-gray-500 mt-0.5; }
   .section-title  { @apply text-sm font-semibold text-gray-900; }

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { Suspense } from 'react'
 import { AuthProvider } from '@/lib/auth-context'
@@ -8,6 +8,7 @@ import OfflineManager from '@/components/layout/OfflineManager'
 import PWAInstallPrompt from '@/components/layout/PWAInstallPrompt'
 import ChunkErrorReloader from '@/components/layout/ChunkErrorReloader'
 import RouteProgress from '@/components/layout/RouteProgress'
+import MobileViewportGuard from '@/components/layout/MobileViewportGuard'
 
 export const metadata: Metadata = {
   title: 'BAKAWATCH — Mangrove Monitoring & Restoration System',
@@ -20,8 +21,12 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'BAKAWATCH', statusBarStyle: 'default' },
 }
 
-export const viewport = {
+export const viewport: Viewport = {
   themeColor: '#16a34a',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -36,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to main content
         </a>
         <ChunkErrorReloader />
+        <MobileViewportGuard />
         <Suspense fallback={null}><RouteProgress /></Suspense>
         <AuthProvider>
           {children}
