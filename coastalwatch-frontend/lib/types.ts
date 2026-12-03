@@ -278,9 +278,11 @@ export interface MonitoringRecord {
   dead_count?: number | null
   growth_stage: GrowthStage
   disease_observation?: string
+  before_photo_url?: string | null
   latitude: number
   longitude: number
   created_at: string
+  submitter?: Pick<User, 'id' | 'name'>
 }
 
 export type TidalCondition = 'low' | 'mid' | 'high' | 'storm'

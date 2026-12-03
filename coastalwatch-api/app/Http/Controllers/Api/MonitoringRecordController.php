@@ -19,9 +19,13 @@ class MonitoringRecordController extends Controller
     /** field_worker — own submitted monitoring records */
     public function mine(Request $request): JsonResponse
     {
-        $records = MonitoringRecord::with('plantationRecord:id,species_name,restoration_site_id,date_planted')
+        $records = MonitoringRecord::with([
+                'plantationRecord:id,species_name,restoration_site_id,date_planted,seedlings_planted',
+                'submitter:id,name',
+            ])
             ->where('submitted_by', $request->user()->id)
             ->orderBy('monitoring_date', 'desc')
+            ->orderBy('id', 'desc')
             ->get();
 
         return response()->json($records);
@@ -163,11 +167,15 @@ class MonitoringRecordController extends Controller
     /** menro / admin — all monitoring records for a site */
     public function bySite(RestorationSite $restorationSite): JsonResponse
     {
-        $records = MonitoringRecord::with('plantationRecord:id,species_name,restoration_site_id')
+        $records = MonitoringRecord::with([
+                'plantationRecord:id,species_name,restoration_site_id,date_planted,seedlings_planted',
+                'submitter:id,name',
+            ])
             ->whereHas('plantationRecord', fn($q) =>
                 $q->where('restoration_site_id', $restorationSite->id)
             )
             ->orderBy('monitoring_date', 'desc')
+            ->orderBy('id', 'desc')
             ->get();
 
         return response()->json($records);

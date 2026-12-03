@@ -16,8 +16,8 @@ import type { PlantationRecord, MonitoringRecord, RestorationSite, MangroveSpeci
 import { formatDate } from '@/lib/utils'
 import {
   TreePine, MapPin, CalendarDays, Leaf, Activity,
-  ChevronLeft, AlertTriangle, CheckCircle2, ImageOff,
-  Pencil, Trash2, User as UserIcon, Compass, RefreshCw, X, Loader2,
+  ChevronLeft, ChevronRight, AlertTriangle, CheckCircle2, ImageOff,
+  Pencil, Trash2, User as UserIcon, Compass, RefreshCw, X, Loader2, Camera,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -37,6 +37,8 @@ export default function PlantationRecordDetailPage() {
   const [deleting, setDeleting]     = useState(false)
   const [sites, setSites]           = useState<RestorationSite[]>([])
   const [species, setSpecies]       = useState<MangroveSpecies[]>([])
+  const [selectedMonitoring, setSelectedMonitoring] = useState<MonitoringRecord | null>(null)
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; title: string; date?: string } | null>(null)
   const [editForm, setEditForm]     = useState({
     restoration_site_id: '',
     species_name: '',
@@ -449,7 +451,12 @@ export default function PlantationRecordDetailPage() {
           ) : (
             <div className="divide-y divide-gray-50">
               {sortedMonitoring.map((m, idx) => (
-                <div key={m.id} className="px-5 py-4 flex items-start gap-3">
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setSelectedMonitoring(m)}
+                  className="w-full text-left px-5 py-4 flex items-start gap-3 hover:bg-emerald-50/50 transition-colors group cursor-pointer"
+                >
                   {/* Timeline dot */}
                   <div className="flex flex-col items-center shrink-0">
                     <div className={`w-8 h-8 rounded-xl flex items-center justify-center
@@ -464,15 +471,25 @@ export default function PlantationRecordDetailPage() {
                   </div>
 
                   <div className="flex-1 min-w-0 pb-1">
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className={`text-xs font-bold capitalize px-2 py-0.5 rounded-full
-                        ${m.survival_status === 'alive'
-                          ? 'bg-green-100 text-green-700'
-                          : 'bg-red-100 text-red-700'}`}>
-                        {m.survival_status}
-                      </span>
-                      <span className="text-xs text-gray-500 capitalize bg-gray-100 px-2 py-0.5 rounded-full">
-                        {m.growth_stage}
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`text-xs font-bold capitalize px-2 py-0.5 rounded-full
+                          ${m.survival_status === 'alive'
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-red-100 text-red-700'}`}>
+                          {m.survival_status}
+                        </span>
+                        <span className="text-xs text-gray-500 capitalize bg-gray-100 px-2 py-0.5 rounded-full">
+                          {m.growth_stage}
+                        </span>
+                        {m.before_photo_url && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-full">
+                            <Camera className="w-3 h-3" /> Photo
+                          </span>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary-600 group-hover:translate-x-0.5 transition-transform shrink-0">
+                        View details <ChevronRight className="w-3.5 h-3.5" />
                       </span>
                     </div>
 
@@ -498,13 +515,135 @@ export default function PlantationRecordDetailPage() {
                       </p>
                     )}
 
-                    <p className="text-xs text-gray-400">{formatDate(m.monitoring_date)}</p>
+                    <p className="text-xs text-gray-400">
+                      {formatDate(m.monitoring_date)}
+                      {m.submitter?.name ? ` · Monitored by ${m.submitter.name}` : ''}
+                    </p>
                   </div>
-                </div>
+
+                  {m.before_photo_url && (
+                    <img
+                      src={m.before_photo_url}
+                      alt={`Monitoring check ${formatDate(m.monitoring_date)}`}
+                      className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0"
+                    />
+                  )}
+                </button>
               ))}
             </div>
           )}
         </div>
+
+        {/* Before & After Photo Comparison Gallery */}
+        {(record.image_url || sortedMonitoring.some(m => m.before_photo_url)) && (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Camera className="w-4 h-4 text-primary-600" />
+                <p className="text-sm font-bold text-gray-900">Before &amp; After Photo Comparison</p>
+              </div>
+              <span className="text-xs text-gray-400">Click any photo to enlarge</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Before: Original planting photo */}
+              <div className="rounded-xl border border-gray-200 overflow-hidden bg-gray-50">
+                <div className="px-3 py-2 bg-gray-100/80 border-b border-gray-200 flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-gray-600">Before · Initial Planting</span>
+                  <span className="text-[11px] text-gray-500">{formatDate(record.date_planted)}</span>
+                </div>
+                {record.image_url ? (
+                  <button
+                    type="button"
+                    onClick={() => setLightboxImage({
+                      url: record.image_url!,
+                      title: `${record.species_name} — Initial Planting`,
+                      date: formatDate(record.date_planted),
+                    })}
+                    className="w-full block group cursor-zoom-in"
+                  >
+                    <img
+                      src={record.image_url}
+                      alt="Initial plantation photo"
+                      className="w-full h-44 object-cover group-hover:scale-[1.02] transition-transform"
+                    />
+                  </button>
+                ) : (
+                  <div className="h-44 flex flex-col items-center justify-center text-gray-400 gap-1.5 px-4 text-center">
+                    <ImageOff className="w-6 h-6 text-gray-300" />
+                    <p className="text-xs">No initial planting photo uploaded</p>
+                  </div>
+                )}
+              </div>
+
+              {/* After: Latest monitoring photo(s) */}
+              {(() => {
+                const photos = sortedMonitoring.filter(m => Boolean(m.before_photo_url))
+                const latestPhotoCheck = photos[0] ?? null
+                return (
+                  <div className="rounded-xl border border-emerald-200 overflow-hidden bg-emerald-50/30">
+                    <div className="px-3 py-2 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">After · Latest Monitoring</span>
+                      <span className="text-[11px] text-emerald-700">
+                        {latestPhotoCheck ? formatDate(latestPhotoCheck.monitoring_date) : 'No photo yet'}
+                      </span>
+                    </div>
+                    {latestPhotoCheck?.before_photo_url ? (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxImage({
+                          url: latestPhotoCheck.before_photo_url!,
+                          title: `${record.species_name} — Monitoring Check`,
+                          date: formatDate(latestPhotoCheck.monitoring_date),
+                        })}
+                        className="w-full block group cursor-zoom-in"
+                      >
+                        <img
+                          src={latestPhotoCheck.before_photo_url}
+                          alt={`Monitoring photo ${formatDate(latestPhotoCheck.monitoring_date)}`}
+                          className="w-full h-44 object-cover group-hover:scale-[1.02] transition-transform"
+                        />
+                      </button>
+                    ) : (
+                      <div className="h-44 flex flex-col items-center justify-center text-gray-400 gap-1.5 px-4 text-center">
+                        <ImageOff className="w-6 h-6 text-gray-300" />
+                        <p className="text-xs">No monitoring photos uploaded yet</p>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
+            </div>
+
+            {sortedMonitoring.filter(m => m.before_photo_url).length > 1 && (
+              <div className="pt-2 border-t border-gray-100">
+                <p className="text-xs font-semibold text-gray-600 mb-2">All Monitoring Check Photos</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {sortedMonitoring.filter(m => m.before_photo_url).map(m => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setLightboxImage({
+                        url: m.before_photo_url!,
+                        title: `${record.species_name} — Monitoring Check`,
+                        date: formatDate(m.monitoring_date),
+                      })}
+                      className="rounded-lg overflow-hidden border border-gray-200 text-left group cursor-zoom-in"
+                    >
+                      <img
+                        src={m.before_photo_url!}
+                        alt={`Monitoring ${formatDate(m.monitoring_date)}`}
+                        className="w-full h-24 object-cover group-hover:scale-105 transition-transform"
+                      />
+                      <p className="px-2 py-1 text-[10px] font-medium text-gray-600 bg-gray-50 truncate">
+                        {formatDate(m.monitoring_date)}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Action buttons */}
         <div className="flex gap-3">
@@ -626,6 +765,211 @@ export default function PlantationRecordDetailPage() {
                 </button>
               </div>
             </form>
+          </div>
+        )}
+
+        {/* Monitoring Record Full Details Modal */}
+        {selectedMonitoring && (() => {
+          const m = selectedMonitoring
+          const hasCounts = m.survived_count != null || m.dead_count != null
+          const survived = hasCounts
+            ? Math.min(initialSeedlings, Math.max(0, m.survived_count ?? 0))
+            : (m.survival_status === 'alive' ? initialSeedlings : 0)
+          const dead = hasCounts
+            ? Math.min(initialSeedlings, Math.max(0, m.dead_count ?? 0))
+            : (m.survival_status === 'dead' ? initialSeedlings : 0)
+          const sRate = Math.round((survived / initialSeedlings) * 1000) / 10
+          const mRate = Math.round((dead / initialSeedlings) * 1000) / 10
+          const recordedTime = m.created_at
+            ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : null
+
+          return (
+            <div
+              className="fixed inset-0 z-[1000] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+              onClick={() => setSelectedMonitoring(null)}
+            >
+              <div
+                className="bg-white rounded-2xl shadow-xl border border-gray-100 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 sticky top-0 bg-white z-10 rounded-t-2xl">
+                  <div>
+                    <h2 className="font-bold text-gray-900">Monitoring Check Details</h2>
+                    <p className="text-xs text-gray-400">
+                      {formatDate(m.monitoring_date)}{recordedTime ? ` · Recorded at ${recordedTime}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMonitoring(null)}
+                    aria-label="Close monitoring details"
+                    className="p-1.5 rounded-lg hover:bg-gray-100"
+                  >
+                    <X className="w-4 h-4 text-gray-500" />
+                  </button>
+                </div>
+
+                <div className="p-6 space-y-5">
+                  {/* Metadata grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                    <div className="rounded-xl bg-gray-50 p-3">
+                      <p className="text-[11px] font-semibold uppercase text-gray-400">Plantation Site &amp; Location</p>
+                      <p className="font-semibold text-gray-900 mt-0.5">{record.site?.name ?? '—'}</p>
+                      <p className="text-xs font-mono text-gray-500 mt-0.5">
+                        {m.latitude.toFixed(5)}, {m.longitude.toFixed(5)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-gray-50 p-3">
+                      <p className="text-[11px] font-semibold uppercase text-gray-400">Monitored By &amp; Stage</p>
+                      <p className="font-semibold text-gray-900 mt-0.5">{m.submitter?.name ?? 'Field Personnel'}</p>
+                      <p className="text-xs text-gray-500 capitalize mt-0.5">
+                        Stage: <strong className="text-gray-700">{m.growth_stage}</strong> · Status: <strong className={m.survival_status === 'alive' ? 'text-emerald-700' : 'text-red-600'}>{m.survival_status}</strong>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Survival & mortality metrics */}
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    <div className="rounded-xl bg-gray-50 p-3">
+                      <p className="text-[11px] font-semibold text-gray-500">Initial</p>
+                      <p className="text-base font-bold text-gray-900 tabular-nums">{initialSeedlings.toLocaleString()}</p>
+                    </div>
+                    <div className="rounded-xl bg-emerald-50 p-3">
+                      <p className="text-[11px] font-semibold text-emerald-700">Surviving</p>
+                      <p className="text-base font-bold text-emerald-700 tabular-nums">{survived.toLocaleString()}</p>
+                    </div>
+                    <div className="rounded-xl bg-red-50 p-3">
+                      <p className="text-[11px] font-semibold text-red-600">Dead</p>
+                      <p className="text-base font-bold text-red-600 tabular-nums">{dead.toLocaleString()}</p>
+                    </div>
+                    <div className="rounded-xl bg-teal-50 p-3">
+                      <p className="text-[11px] font-semibold text-teal-700">Survival Rate</p>
+                      <p className="text-base font-bold text-teal-700 tabular-nums">{sRate}%</p>
+                    </div>
+                    <div className="rounded-xl bg-amber-50 p-3">
+                      <p className="text-[11px] font-semibold text-amber-700">Mortality Rate</p>
+                      <p className="text-base font-bold text-amber-700 tabular-nums">{mRate}%</p>
+                    </div>
+                  </div>
+
+                  {/* Measurements & observations */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-gray-100 p-3">
+                      <p className="text-[11px] font-semibold uppercase text-gray-400">Height</p>
+                      <p className="text-sm font-bold text-gray-900 mt-0.5">{m.height_cm} cm</p>
+                    </div>
+                    <div className="rounded-xl border border-gray-100 p-3">
+                      <p className="text-[11px] font-semibold uppercase text-gray-400">Stem Diameter</p>
+                      <p className="text-sm font-bold text-gray-900 mt-0.5">{m.diameter_cm} cm</p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-gray-100 p-3.5">
+                    <p className="text-[11px] font-semibold uppercase text-gray-400 mb-1">Observations &amp; Condition</p>
+                    <p className="text-sm text-gray-700 leading-relaxed">
+                      {m.disease_observation?.trim() || 'No disease, pest damage, or adverse condition recorded.'}
+                    </p>
+                  </div>
+
+                  {/* Before & After Comparison inside modal */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold uppercase tracking-wide text-gray-500">
+                      Before &amp; After Photo Documentation (Click to Enlarge)
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="rounded-xl border border-gray-200 overflow-hidden bg-gray-50">
+                        <div className="px-3 py-1.5 bg-gray-100 border-b border-gray-200 flex items-center justify-between text-[11px]">
+                          <span className="font-bold text-gray-600">Before · Planting</span>
+                          <span className="text-gray-500">{formatDate(record.date_planted)}</span>
+                        </div>
+                        {record.image_url ? (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImage({
+                              url: record.image_url!,
+                              title: `${record.species_name} — Initial Planting`,
+                              date: formatDate(record.date_planted),
+                            })}
+                            className="w-full block cursor-zoom-in"
+                          >
+                            <img src={record.image_url} alt="Before planting" className="w-full h-44 object-cover" />
+                          </button>
+                        ) : (
+                          <div className="h-44 flex flex-col items-center justify-center text-gray-400 gap-1 text-xs">
+                            <ImageOff className="w-5 h-5 text-gray-300" />
+                            No initial planting photo
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="rounded-xl border border-emerald-200 overflow-hidden bg-emerald-50/30">
+                        <div className="px-3 py-1.5 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between text-[11px]">
+                          <span className="font-bold text-emerald-700">After · This Check</span>
+                          <span className="text-emerald-700">{formatDate(m.monitoring_date)}</span>
+                        </div>
+                        {m.before_photo_url ? (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImage({
+                              url: m.before_photo_url!,
+                              title: `${record.species_name} — Monitoring Check`,
+                              date: formatDate(m.monitoring_date),
+                            })}
+                            className="w-full block cursor-zoom-in"
+                          >
+                            <img src={m.before_photo_url} alt="Monitoring check" className="w-full h-44 object-cover" />
+                          </button>
+                        ) : (
+                          <div className="h-44 flex flex-col items-center justify-center text-gray-400 gap-1 text-xs">
+                            <ImageOff className="w-5 h-5 text-gray-300" />
+                            No photograph uploaded for this check
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="px-6 py-4 border-t border-gray-100 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMonitoring(null)}
+                    className="btn-primary text-sm px-5"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
+        })()}
+
+        {/* Full-Size Photo Lightbox */}
+        {lightboxImage && (
+          <div
+            className="fixed inset-0 z-[1100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setLightboxImage(null)}
+          >
+            <div className="relative max-w-4xl w-full" onClick={e => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                aria-label="Close photo preview"
+                className="absolute -top-10 right-0 text-white/80 hover:text-white inline-flex items-center gap-1 text-sm font-semibold"
+              >
+                <X className="w-5 h-5" /> Close
+              </button>
+              <img
+                src={lightboxImage.url}
+                alt={lightboxImage.title}
+                className="w-full max-h-[80vh] object-contain rounded-2xl bg-black"
+              />
+              <div className="mt-2 flex items-center justify-between text-xs text-white/80 px-1">
+                <span className="font-semibold">{lightboxImage.title}</span>
+                {lightboxImage.date && <span>{lightboxImage.date}</span>}
+              </div>
+            </div>
           </div>
         )}
 
