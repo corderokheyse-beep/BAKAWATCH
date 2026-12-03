@@ -610,12 +610,12 @@ export default function NewReportPage() {
           </div>{/* === end grid === */}
 
           {/* -- Bottom action bar ---------------------------------------------- */}
-          <div className="mt-4 card flex flex-col sm:flex-row items-center justify-end gap-3">
-            <button type="button" onClick={() => router.back()} className="btn-secondary w-full sm:w-40">
-              Cancel
-            </button>
+          <div className="mt-4 card flex flex-col sm:flex-row-reverse items-center sm:justify-start gap-3">
             <button type="submit" disabled={isSubmitting} className="btn-primary w-full sm:w-52">
               {isSubmitting ? 'Submitting…' : 'Submit Report'}
+            </button>
+            <button type="button" onClick={() => router.back()} className="btn-secondary w-full sm:w-40">
+              Cancel
             </button>
           </div>
         </form>
