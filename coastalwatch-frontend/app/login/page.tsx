@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
 import {
   Eye, EyeOff, Loader2, Lock, Mail, ArrowLeft,
-  Leaf, BarChart2, ClipboardList, AlertCircle, ShieldAlert, LogIn, Sun, Moon,
+  Leaf, BarChart2, ClipboardList, AlertCircle, ShieldAlert, LogIn,
 } from 'lucide-react'
 import BakawatchLogo from '@/components/ui/BakawatchLogo'
 import { useAuth } from '@/lib/auth-context'
@@ -323,18 +323,6 @@ export default function LoginPage() {
           <div>
             <p className="text-white font-black text-base leading-none tracking-widest">BAKAWATCH</p>
             <p className="text-white/70 text-xs mt-0.5 leading-none">MENRO Gloria, Oriental Mindoro</p>
-          </div>
-        </div>
-
-        {/* ── Top-right decorative dark/light toggle ── */}
-        <div className="absolute top-6 right-8 z-20" aria-hidden="true">
-          <div className="bg-black/30 backdrop-blur-sm rounded-full p-1 flex gap-1 border border-white/20">
-            <div className="w-7 h-7 flex items-center justify-center rounded-full bg-white/20">
-              <Sun className="w-4 h-4 text-yellow-300" />
-            </div>
-            <div className="w-7 h-7 flex items-center justify-center">
-              <Moon className="w-4 h-4 text-white/50" />
-            </div>
           </div>
         </div>
 
