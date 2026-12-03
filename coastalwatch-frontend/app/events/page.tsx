@@ -298,11 +298,11 @@ function EventsPageInner() {
     const confirmed = attendance.has(eventId)
     const event = events.find(e => e.id === eventId)
     setConfirmPrompt({
-      title: confirmed ? 'Undo Attendance Confirmation' : 'Confirm Event Attendance',
+      title: confirmed ? 'Cancel Your Attendance' : 'Confirm Your Attendance',
       message: confirmed
-        ? `Are you sure you want to remove your attendance confirmation${event ? ` for “${event.name}”` : ''}?`
-        : `Confirm that you will attend${event ? ` “${event.name}”` : ' this planting event'}? MENRO will be notified.`,
-      confirmLabel: confirmed ? 'Undo Confirmation' : 'Confirm Attendance',
+        ? `Do you want to cancel your attendance${event ? ` for “${event.name}”` : ''}? Your name will be removed from the attending list.`
+        : `Please confirm that you will attend${event ? ` “${event.name}”` : ' this planting event'}. MENRO will be notified.`,
+      confirmLabel: confirmed ? 'Yes, Cancel Attendance' : 'Yes, I Will Attend',
       tone: confirmed ? 'danger' : 'primary',
       onConfirm: async () => {
         setAttendanceBusy(eventId)
@@ -911,7 +911,7 @@ function EventsPageInner() {
                   const isRegistered = registered.has(event.id)
                   return (
                     <div key={event.id}
-                      className="group bg-white rounded-2xl shadow-card border border-gray-100 p-5
+                      className="group bg-white rounded-2xl shadow-card border border-gray-100 p-5 flex flex-col
                                  transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_24px_rgba(0,0,0,0.10)] hover:border-gray-200">
                       <div className="flex items-start gap-4 mb-4">
                         <CalendarChip dateStr={event.scheduled_at} />
@@ -1052,12 +1052,40 @@ function EventsPageInner() {
                       )}
 
                       {canConfirm && (
-                        <div className="grid grid-cols-2 gap-2">
-                          <button onClick={() => setDetailEvent(event)} className="min-h-11 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50">View Details</button>
-                          <button onClick={() => toggleAttendance(event.id)} disabled={attendanceBusy === event.id} className={cn('min-h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5', attendance.has(event.id) ? 'bg-green-50 text-green-700 border border-green-200' : 'btn-primary')}>
-                            {attendanceBusy === event.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                            {attendance.has(event.id) ? 'Confirmed · Undo' : 'Confirm Attendance'}
-                          </button>
+                        <div className="mt-auto pt-3 space-y-2.5">
+                          {attendance.has(event.id) && (
+                            <div className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm font-semibold border border-emerald-200">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                              <span>You Are Attending This Event</span>
+                            </div>
+                          )}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => setDetailEvent(event)}
+                              className="min-h-11 px-4 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                              View Details
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleAttendance(event.id)}
+                              disabled={attendanceBusy === event.id}
+                              className={cn(
+                                'min-h-11 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50',
+                                attendance.has(event.id)
+                                  ? 'bg-white text-red-600 border border-red-200 hover:bg-red-50'
+                                  : 'btn-primary'
+                              )}
+                            >
+                              {attendanceBusy === event.id
+                                ? <Loader2 className="w-4 h-4 animate-spin" />
+                                : attendance.has(event.id)
+                                  ? <X className="w-4 h-4" />
+                                  : <CheckCircle2 className="w-4 h-4" />}
+                              <span>{attendance.has(event.id) ? 'Cancel Attendance' : 'I Will Attend'}</span>
+                            </button>
+                          </div>
                         </div>
                       )}
 
@@ -2456,22 +2484,32 @@ function EventsPageInner() {
             {/* Footer */}
             <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex flex-wrap items-center justify-end gap-2">
               {canConfirm && (
-                <button
-                  type="button"
-                  onClick={() => toggleAttendance(detailEvent.id)}
-                  disabled={attendanceBusy === detailEvent.id}
-                  className={cn(
-                    'min-h-10 px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors',
-                    attendance.has(detailEvent.id)
-                      ? 'bg-green-50 text-green-700 border border-green-200 hover:bg-green-100'
-                      : 'btn-primary'
+                <div className="flex flex-wrap items-center gap-2">
+                  {attendance.has(detailEvent.id) && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      You Are Attending
+                    </span>
                   )}
-                >
-                  {attendanceBusy === detailEvent.id
-                    ? <Loader2 className="w-4 h-4 animate-spin" />
-                    : <CheckCircle2 className="w-4 h-4" />}
-                  {attendance.has(detailEvent.id) ? 'Confirmed · Undo' : 'Confirm Attendance'}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleAttendance(detailEvent.id)}
+                    disabled={attendanceBusy === detailEvent.id}
+                    className={cn(
+                      'min-h-10 px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors',
+                      attendance.has(detailEvent.id)
+                        ? 'bg-white text-red-600 border border-red-200 hover:bg-red-50'
+                        : 'btn-primary'
+                    )}
+                  >
+                    {attendanceBusy === detailEvent.id
+                      ? <Loader2 className="w-4 h-4 animate-spin" />
+                      : attendance.has(detailEvent.id)
+                        ? <X className="w-4 h-4" />
+                        : <CheckCircle2 className="w-4 h-4" />}
+                    {attendance.has(detailEvent.id) ? 'Cancel Attendance' : 'I Will Attend'}
+                  </button>
+                </div>
               )}
               {canRegister && !registered.has(detailEvent.id) && !pendingReg.has(detailEvent.id) && (detailEvent.remaining_capacity ?? 0) > 0 && (
                 <button
