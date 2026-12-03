@@ -302,25 +302,37 @@ class AnalyticsService
      */
     public function inventoryPlantedTrees(?int $siteId = null): int
     {
-        $movements = DB::table('inventory_movements')
-            ->selectRaw(
-                "seedling_inventory_id,
-                 SUM(CASE WHEN type = 'planted_out' THEN -quantity ELSE 0 END) AS ledger_planted"
-            )
-            ->groupBy('seedling_inventory_id');
+        if (! \Illuminate\Support\Facades\Schema::hasTable('seedling_inventories')) {
+            return 0;
+        }
 
-        $row = DB::table('seedling_inventories as si')
-            ->leftJoinSub($movements, 'movement_totals', function ($join) {
-                $join->on('si.id', '=', 'movement_totals.seedling_inventory_id');
-            })
-            ->when($siteId !== null, fn ($q) => $q->where('si.restoration_site_id', $siteId))
-            ->selectRaw(
-                "COALESCE(SUM(CASE WHEN movement_totals.seedling_inventory_id IS NOT NULL
-                          THEN movement_totals.ledger_planted ELSE si.quantity_planted END), 0) AS total_planted"
-            )
-            ->first();
+        if (\Illuminate\Support\Facades\Schema::hasTable('inventory_movements')) {
+            $movements = DB::table('inventory_movements')
+                ->selectRaw(
+                    "seedling_inventory_id,
+                     SUM(CASE WHEN type = 'planted_out' THEN -quantity ELSE 0 END) AS ledger_planted"
+                )
+                ->groupBy('seedling_inventory_id');
 
-        return max(0, (int) ($row->total_planted ?? 0));
+            $row = DB::table('seedling_inventories as si')
+                ->leftJoinSub($movements, 'movement_totals', function ($join) {
+                    $join->on('si.id', '=', 'movement_totals.seedling_inventory_id');
+                })
+                ->when($siteId !== null, fn ($q) => $q->where('si.restoration_site_id', $siteId))
+                ->selectRaw(
+                    "COALESCE(SUM(CASE WHEN movement_totals.seedling_inventory_id IS NOT NULL
+                              THEN movement_totals.ledger_planted ELSE si.quantity_planted END), 0) AS total_planted"
+                )
+                ->first();
+
+            return max(0, (int) ($row->total_planted ?? 0));
+        }
+
+        $total = DB::table('seedling_inventories')
+            ->when($siteId !== null, fn ($q) => $q->where('restoration_site_id', $siteId))
+            ->sum('quantity_planted');
+
+        return max(0, (int) $total);
     }
 
     /**
@@ -329,13 +341,18 @@ class AnalyticsService
      */
     public function totalPlantedTrees(?int $siteId = null): int
     {
-        $inventoryPlanted = $this->inventoryPlantedTrees($siteId);
-        $plantationRecords = (int) DB::table('plantation_records')
-            ->when($siteId !== null, fn ($q) => $q->where('restoration_site_id', $siteId))
-            ->count();
-        $projectTrees = (int) DB::table('restoration_projects')
-            ->when($siteId !== null, fn ($q) => $q->where('restoration_site_id', $siteId))
-            ->sum('trees_planted');
+        if ($siteId !== null) {
+            return ($this->plantedTreesBySite())[$siteId] ?? 0;
+        }
+
+        $inventoryPlanted = $this->inventoryPlantedTrees(null);
+        $plantationRecords = \Illuminate\Support\Facades\Schema::hasTable('plantation_records')
+            ? (int) DB::table('plantation_records')->count()
+            : 0;
+        $projectTrees = ($this->columnExists('restoration_projects', 'restoration_site_id')
+            && $this->columnExists('restoration_projects', 'trees_planted'))
+            ? (int) DB::table('restoration_projects')->sum('trees_planted')
+            : 0;
 
         return max($inventoryPlanted, $plantationRecords) + $projectTrees;
     }
