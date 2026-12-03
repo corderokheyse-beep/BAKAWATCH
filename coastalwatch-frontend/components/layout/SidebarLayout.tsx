@@ -9,7 +9,7 @@ import { getNavLinks, roleLabel } from '@/lib/nav-links'
 import NotificationBell from '@/components/layout/NotificationBell'
 import AnnouncementBanner from '@/components/ui/AnnouncementBanner'
 import BakawatchLogo from '@/components/ui/BakawatchLogo'
-import { LogOut, Menu, Shield, ChevronRight, X, Settings } from 'lucide-react'
+import { LogOut, Menu, Shield, ChevronRight, X, Settings, ArrowLeft } from 'lucide-react'
 
 interface SidebarLayoutProps {
   children: React.ReactNode
@@ -113,11 +113,12 @@ function NavLinks({
             key={href}
             href={href}
             onClick={onClose}
+            aria-current={active ? 'page' : undefined}
             className={cn(
               'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150',
               active
                 ? 'bg-white text-[#1a4731] font-semibold shadow-sm'
-                : 'text-white/80 hover:text-white hover:bg-white/10',
+                : 'text-white/80 hover:text-white hover:bg-white/15 hover:translate-x-0.5',
             )}
           >
             <Icon className="w-4 h-4 shrink-0" />
@@ -167,9 +168,10 @@ function MobileBottomNav({ navLinks }: { navLinks: ReturnType<typeof getNavLinks
           <Link
             key={href}
             href={href}
+            aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1 relative transition-all duration-150',
-              active ? 'text-white' : 'text-white/50 hover:text-white/80',
+              'flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1 relative transition-all duration-150 rounded-xl',
+              active ? 'text-white' : 'text-white/60 hover:text-white hover:bg-white/10',
             )}
           >
             {/* Top indicator pill when active */}
@@ -207,6 +209,9 @@ function SidebarContent({
   onClose: () => void
   onLogout: () => void
 }) {
+  const pathname = usePathname()
+  const isProfileActive = pathname === '/profile' || pathname.startsWith('/profile/')
+
   return (
     <div className="flex flex-col h-full">
       {/* Nav links */}
@@ -237,14 +242,21 @@ function SidebarContent({
             <Link
               href="/profile"
               onClick={onClose}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-white/80 hover:text-white hover:bg-white/10 transition-all duration-150 mb-1"
+              aria-current={isProfileActive ? 'page' : undefined}
+              className={cn(
+                'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-all duration-150 mb-1',
+                isProfileActive
+                  ? 'bg-white text-[#1a4731] font-semibold shadow-sm'
+                  : 'text-white/80 hover:text-white hover:bg-white/15 hover:translate-x-0.5',
+              )}
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-4 h-4 shrink-0" />
               <span>Profile &amp; Settings</span>
+              {isProfileActive && <ChevronRight className="w-3.5 h-3.5 ml-auto text-[#1a4731]/50" />}
             </Link>
             <button
               onClick={onLogout}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-white/70 hover:text-white hover:bg-white/10 transition-all duration-150"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-white/75 hover:text-white hover:bg-white/15 hover:translate-x-0.5 transition-all duration-150"
             >
               <LogOut className="w-4 h-4" />
               <span>Sign out</span>
@@ -276,6 +288,14 @@ export default function SidebarLayout({ children, title, subtitle }: SidebarLayo
   async function handleLogout() {
     await logout()
     router.push('/')
+  }
+
+  function handleBack() {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      router.back()
+    } else {
+      router.push(navLinks[0]?.href ?? '/')
+    }
   }
 
   return (
@@ -349,6 +369,15 @@ export default function SidebarLayout({ children, title, subtitle }: SidebarLayo
               aria-controls="mobile-nav"
             >
               <Menu className="w-5 h-5 text-gray-700" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleBack}
+              aria-label="Go back to previous page"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-gray-600 hover:text-primary-700 hover:bg-primary-50 border border-gray-200/80 transition-colors shrink-0 group"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" aria-hidden="true" />
+              <span className="hidden sm:inline">Back</span>
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
