@@ -8,8 +8,8 @@ use App\Models\RestorationProject;
 use App\Models\RestorationSite;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\AnalyticsService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class PublicStatsController extends Controller
@@ -17,39 +17,37 @@ class PublicStatsController extends Controller
     /**
      * Public, read-only aggregate figures for the landing page.
      *
-     * Every value is derived from real records (no fabricated numbers). Cached
-     * briefly to keep the public page fast. Exposes only non-sensitive counts —
-     * no user data, no exact restricted coordinates.
+     * Every value is derived live from real records (no fabricated or stale cached numbers).
+     * Exposes only non-sensitive counts — no user data, no exact restricted coordinates.
      */
-    public function index(): JsonResponse
+    public function index(AnalyticsService $analytics): JsonResponse
     {
-        $stats = Cache::remember('public_stats_v2', 300, function () {
-            $sites = RestorationSite::count();
+        $sites = RestorationSite::count();
 
-            // Species monitored across Gloria restoration sites (confirmed field count).
-            $speciesMonitored = 16;
+        // Species monitored across Gloria restoration sites (confirmed field count).
+        $speciesMonitored = 16;
 
-            // Trees planted: reconciled across seedling inventory, field plantation records, and project tallies.
-            $treesPlanted = app(\App\Services\AnalyticsService::class)->totalPlantedTrees();
+        // Trees planted: reconciled across seedling inventory, field plantation records, and project tallies.
+        $treesPlanted = $analytics->totalPlantedTrees();
 
-            // Total protected area from real site areas (hectares, 1 dp).
-            $protectedArea = round((float) RestorationSite::sum('area_hectares'), 1);
+        // Total protected area from real site areas (hectares, 1 dp).
+        $protectedArea = round((float) RestorationSite::sum('area_hectares'), 1);
 
-            // System-wide survival rate from actual monitoring (latest obs per record).
-            $row = DB::selectOne(
-                "SELECT
-                    COUNT(mr_last.survival_status) AS monitored,
-                    COUNT(CASE WHEN mr_last.survival_status = 'alive' THEN 1 END) AS alive
-                FROM plantation_records pr
-                LEFT JOIN (
-                    SELECT mr.plantation_record_id, mr.survival_status,
-                           ROW_NUMBER() OVER (PARTITION BY mr.plantation_record_id ORDER BY mr.monitoring_date DESC) AS rn
-                    FROM monitoring_records mr
-                ) mr_last ON mr_last.plantation_record_id = pr.id AND mr_last.rn = 1"
-            );
-            $monitored    = (int) ($row->monitored ?? 0);
-            $alive        = (int) ($row->alive ?? 0);
-            $survivalRate = $monitored > 0 ? round($alive * 100.0 / $monitored, 0) : null;
+        // System-wide survival rate from actual monitoring (latest obs per record).
+        $row = DB::selectOne(
+            "SELECT
+                COUNT(mr_last.survival_status) AS monitored,
+                COUNT(CASE WHEN mr_last.survival_status = 'alive' THEN 1 END) AS alive
+            FROM plantation_records pr
+            LEFT JOIN (
+                SELECT mr.plantation_record_id, mr.survival_status,
+                       ROW_NUMBER() OVER (PARTITION BY mr.plantation_record_id ORDER BY mr.monitoring_date DESC) AS rn
+                FROM monitoring_records mr
+            ) mr_last ON mr_last.plantation_record_id = pr.id AND mr_last.rn = 1"
+        );
+        $monitored    = (int) ($row->monitored ?? 0);
+        $alive        = (int) ($row->alive ?? 0);
+        $survivalRate = $monitored > 0 ? round($alive * 100.0 / $monitored, 0) : null;
 
             $activeProjects = RestorationProject::where('status', 'active')->count();
             $activeSites    = RestorationSite::where('status', 'active')->count();
@@ -98,17 +96,16 @@ class PublicStatsController extends Controller
                 ];
             }
 
-            return [
-                'restoration_sites' => $sites,
-                'species_monitored' => $speciesMonitored,
-                'trees_planted'     => $treesPlanted,
-                'protected_area_ha' => $protectedArea,
-                'survival_rate'     => $survivalRate,   // null when no monitoring data yet
-                'active_projects'   => $activeProjects > 0 ? $activeProjects : $activeSites,
-                'support_email'     => $supportEmail,
-                'bantay_bakawans'   => $bantayBakawans,
-            ];
-        });
+        $stats = [
+            'restoration_sites' => $sites,
+            'species_monitored' => $speciesMonitored,
+            'trees_planted'     => $treesPlanted,
+            'protected_area_ha' => $protectedArea,
+            'survival_rate'     => $survivalRate,   // null when no monitoring data yet
+            'active_projects'   => $activeProjects > 0 ? $activeProjects : $activeSites,
+            'support_email'     => $supportEmail,
+            'bantay_bakawans'   => $bantayBakawans,
+        ];
 
         return response()->json($stats);
     }
