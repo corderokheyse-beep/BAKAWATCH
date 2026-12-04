@@ -397,6 +397,7 @@ class ReportService
     public function generateThreatMonitoring(string $dateFrom, string $dateTo, int $siteId = 0): array
     {
         $reports = \App\Models\Report::query()
+            ->excludingAccomplishments()
             ->with(['user:id,name,role', 'updates.updater:id,name', 'statusHistory.changer:id,name'])
             ->whereDate('created_at', '>=', $dateFrom)
             ->whereDate('created_at', '<=', $dateTo)

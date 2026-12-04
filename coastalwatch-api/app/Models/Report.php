@@ -17,6 +17,15 @@ class Report extends Model
         'pending', 'under_review', 'resolved',
     ];
 
+    /** Exclude event accomplishment reports when querying threat/field reports. */
+    public function scopeExcludingAccomplishments($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('report_type')
+              ->orWhere('report_type', '!=', 'event_accomplishment');
+        });
+    }
+
     protected $fillable = [
         'user_id', 'title', 'description', 'image_url', 'image_public_id',
         'photos',

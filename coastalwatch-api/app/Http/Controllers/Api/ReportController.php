@@ -759,6 +759,7 @@ class ReportController extends Controller
         $query = Report::with(['user:id,name,email,role', 'reviewer:id,name', 'updates.updater:id,name', 'eventAccomplishment.event:id,name,scheduled_at', 'eventAccomplishment.site:id,name', 'eventAccomplishment.species:id,scientific_name,local_name'])
             ->when($request->status,   fn($q) => $q->where('status', $request->status))
             ->when($request->category === 'event_accomplishment', fn($q) => $q->where('report_type', 'event_accomplishment'))
+            ->when($request->category !== 'event_accomplishment', fn($q) => $q->excludingAccomplishments())
             ->when($request->category && $request->category !== 'event_accomplishment', fn($q) => $q->where('category', $request->category))
             ->when($request->search,   fn($q) => $q->where(function ($q) use ($request) {
                 $q->where('title', 'like', "%{$request->search}%")

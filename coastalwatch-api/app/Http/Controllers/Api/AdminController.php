@@ -71,9 +71,9 @@ class AdminController extends Controller
         $survivalRate = $monitored > 0 ? round($aliveCount * 100.0 / $monitored, 1) : null;
 
         $stats = [
-            'total_reports'        => Report::count(),
-            'pending_reports'      => Report::where('status', 'pending')->count(),
-            'approved_reports'     => Report::where('status', 'resolved')->count(),
+            'total_reports'        => Report::excludingAccomplishments()->count(),
+            'pending_reports'      => Report::excludingAccomplishments()->where('status', 'pending')->count(),
+            'approved_reports'     => Report::excludingAccomplishments()->where('status', 'resolved')->count(),
             'rejected_reports'     => 0,
             'total_users'          => User::count(),
             'active_projects'      => RestorationProject::where('status', 'active')->count(),
@@ -109,7 +109,7 @@ class AdminController extends Controller
         );
 
         // Reports over time (last 12 months) — portable across SQLite and PostgreSQL
-        $reportsOverTime = Report::select(
+        $reportsOverTime = Report::excludingAccomplishments()->select(
             DB::raw("SUBSTR(CAST(created_at AS TEXT), 1, 7) as month"),
             DB::raw('COUNT(*) as count')
         )
@@ -119,12 +119,12 @@ class AdminController extends Controller
         ->get();
 
         // Reports by category
-        $reportsByCategory = Report::select('category', DB::raw('COUNT(*) as count'))
+        $reportsByCategory = Report::excludingAccomplishments()->select('category', DB::raw('COUNT(*) as count'))
             ->groupBy('category')
             ->get();
 
         // Reports by status
-        $reportsByStatus = Report::select('status', DB::raw('COUNT(*) as count'))
+        $reportsByStatus = Report::excludingAccomplishments()->select('status', DB::raw('COUNT(*) as count'))
             ->groupBy('status')
             ->get();
 
@@ -148,7 +148,7 @@ class AdminController extends Controller
         $usersThisWeek    = User::whereBetween('created_at', [$weekStart, $weekEnd])->count();
         $eventsTotal      = PlantingEvent::count();
         $eventsThisWeek   = PlantingEvent::whereBetween('created_at', [$weekStart, $weekEnd])->count();
-        $threatThisWeek   = Report::whereBetween('created_at', [$weekStart, $weekEnd])->count();
+        $threatThisWeek   = Report::excludingAccomplishments()->whereBetween('created_at', [$weekStart, $weekEnd])->count();
         $monitoringTotal  = MonitoringRecord::count();
         $monitoringThisWeek = MonitoringRecord::whereBetween('created_at', [$weekStart, $weekEnd])->count();
 
@@ -250,7 +250,7 @@ class AdminController extends Controller
         // dashboard can render a bar chart with a footer total.
         $since = now()->subDays(6)->startOfDay();
 
-        $threatByDay = Report::where('created_at', '>=', $since)
+        $threatByDay = Report::excludingAccomplishments()->where('created_at', '>=', $since)
             ->select(DB::raw("SUBSTR(CAST(created_at AS TEXT), 1, 10) as date"), DB::raw('COUNT(*) as count'))
             ->groupBy(DB::raw("SUBSTR(CAST(created_at AS TEXT), 1, 10)"))->pluck('count', 'date')->map(fn ($v) => (int) $v)->toArray();
 
@@ -706,7 +706,7 @@ class AdminController extends Controller
         $rows = [];
 
         // Threat reports
-        $reports = Report::with('user:id,name')
+        $reports = Report::excludingAccomplishments()->with('user:id,name')
             ->whereBetween('created_at', [$from, $to])
             ->orderByDesc('created_at')
             ->get(['id', 'title', 'category', 'status', 'location_name', 'created_at', 'user_id']);
@@ -866,17 +866,17 @@ class AdminController extends Controller
             ->get();
 
         // ── 5. Threat Reports Summary ─────────────────────────────────────────
-        $reportsByCategory = Report::whereBetween('created_at', [$from, $to])
+        $reportsByCategory = Report::excludingAccomplishments()->whereBetween('created_at', [$from, $to])
             ->select('category', DB::raw('COUNT(*) as count'))
             ->groupBy('category')
             ->get();
 
-        $reportsByStatus = Report::whereBetween('created_at', [$from, $to])
+        $reportsByStatus = Report::excludingAccomplishments()->whereBetween('created_at', [$from, $to])
             ->select('status', DB::raw('COUNT(*) as count'))
             ->groupBy('status')
             ->get();
 
-        $recentReports = Report::with('user:id,name')
+        $recentReports = Report::excludingAccomplishments()->with('user:id,name')
             ->whereBetween('created_at', [$from, $to])
             ->orderByDesc('created_at')
             ->limit(50)
@@ -917,7 +917,7 @@ class AdminController extends Controller
             ],
 
             'threat_reports' => [
-                'total'       => Report::whereBetween('created_at', [$from, $to])->count(),
+                'total'       => Report::excludingAccomplishments()->whereBetween('created_at', [$from, $to])->count(),
                 'by_category' => $reportsByCategory,
                 'by_status'   => $reportsByStatus,
                 'recent'      => $recentReports,
