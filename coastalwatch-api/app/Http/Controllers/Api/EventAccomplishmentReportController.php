@@ -157,16 +157,6 @@ class EventAccomplishmentReportController extends Controller
                     ]);
                 }
             }
-        } else {
-            foreach ($plantings as $planting) {
-                $species = $speciesById[$planting['mangrove_species_id']];
-                $available = $this->availableSeedlingQuantity($plantingEvent, $species);
-                if ($planting['seedlings_planted'] > $available) {
-                    throw ValidationException::withMessages([
-                        'plantings' => ["Only {$available} seedlings of {$species->scientific_name} are currently available."],
-                    ]);
-                }
-            }
         }
 
         $uploads = [];
@@ -286,13 +276,6 @@ class EventAccomplishmentReportController extends Controller
         return response()->json(['message' => 'Accomplishment report submitted.', 'report' => $record->load(['event', 'site', 'species']), 'day_zero' => true], 201);
     }
 
-    private function availableSeedlingQuantity(PlantingEvent $event, MangroveSpecies $species): int
-    {
-        return $this->inventoryEntriesFor($event, $species)->sum(
-            fn (SeedlingInventory $entry) => $this->inventoryBalance($entry),
-        );
-    }
-
     private function dispatchQuantities(int $eventId): array
     {
         return EventSeedlingAllocation::query()
@@ -375,13 +358,6 @@ class EventAccomplishmentReportController extends Controller
             if ($remaining === 0) {
                 break;
             }
-        }
-
-        if ($remaining > 0) {
-            $available = $quantity - $remaining;
-            throw ValidationException::withMessages([
-                'seedlings_planted' => ["Only {$available} seedlings of this species remain available; inventory changed before submission."],
-            ]);
         }
     }
 

@@ -8,6 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (! Schema::hasTable('monitoring_records')) {
+            return;
+        }
         Schema::table('monitoring_records', function (Blueprint $table) {
             $table->string('before_photo_url', 500)->nullable()->after('client_key');
             $table->string('before_photo_public_id', 255)->nullable()->after('before_photo_url');

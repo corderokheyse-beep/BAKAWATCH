@@ -10,7 +10,7 @@ class EventAccomplishmentReport extends Model
 
     protected $fillable = [
         'planting_event_id', 'restoration_site_id', 'user_id', 'mangrove_species_id',
-        'species_name', 'seedlings_planted', 'volunteers_present', 'photos',
+        'species_name', 'seedlings_planted', 'plantings', 'volunteers_present', 'photos',
         'latitude', 'longitude', 'remarks', 'submitted_at', 'report_id',
     ];
 

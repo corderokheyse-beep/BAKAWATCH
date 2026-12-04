@@ -83,7 +83,7 @@ test('event accomplishments deduct planted seedlings once from available invento
     $secondEvent = PlantingEvent::create([
         'restoration_site_id' => $site->id,
         'created_by' => $menro->id,
-        'name' => 'Insufficient Stock Planting',
+        'name' => 'Past Event Exceeding Remaining Stock',
         'scheduled_at' => now()->subDay(),
         'location_name' => $site->name,
         'max_volunteers' => 10,
@@ -92,13 +92,46 @@ test('event accomplishments deduct planted seedlings once from available invento
     $this->actingAs($fieldWorker)
         ->post("/api/events/{$secondEvent->id}/accomplishments", array_merge($payload, [
             'seedlings_planted' => 8,
-            'photos' => [UploadedFile::fake()->image('insufficient-stock.jpg')],
+            'photos' => [UploadedFile::fake()->image('past-event-exceeding-stock.jpg')],
         ]), ['Accept' => 'application/json'])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('plantings');
+        ->assertCreated();
 
-    expect(EventAccomplishmentReport::where('planting_event_id', $secondEvent->id)->exists())->toBeFalse()
-        ->and(InventoryMovement::where('seedling_inventory_id', $inventory->id)->where('type', 'planted_out')->sum('quantity'))->toBe(-3);
+    expect(EventAccomplishmentReport::where('planting_event_id', $secondEvent->id)->value('seedlings_planted'))->toBe(8)
+        ->and(InventoryMovement::where('seedling_inventory_id', $inventory->id)->where('type', 'planted_out')->sum('quantity'))->toBe(-10);
+
+    $this->getJson('/api/seedlings/availability')
+        ->assertOk()
+        ->assertJsonPath('0.total_remaining', 0);
+
+    $untrackedSpecies = MangroveSpecies::create([
+        'scientific_name' => 'Acanthus volubilis',
+        'local_name' => 'Laguilay',
+        'is_active' => true,
+    ]);
+    $thirdEvent = PlantingEvent::create([
+        'restoration_site_id' => $site->id,
+        'created_by' => $menro->id,
+        'name' => 'Multi-Species Past Event Without Inventory',
+        'scheduled_at' => now()->subDay(),
+        'location_name' => $site->name,
+        'max_volunteers' => 15,
+        'status' => 'completed',
+    ]);
+    $this->actingAs($fieldWorker)
+        ->post("/api/events/{$thirdEvent->id}/accomplishments", [
+            'plantings' => [
+                ['mangrove_species_id' => $species->id, 'seedlings_planted' => 25],
+                ['mangrove_species_id' => $untrackedSpecies->id, 'seedlings_planted' => 40],
+            ],
+            'volunteers_present' => 12,
+            'photos' => [UploadedFile::fake()->image('multi-species.jpg')],
+        ], ['Accept' => 'application/json'])
+        ->assertCreated()
+        ->assertJsonPath('report.seedlings_planted', 65);
+
+    $thirdReport = EventAccomplishmentReport::where('planting_event_id', $thirdEvent->id)->first();
+    expect($thirdReport)->not->toBeNull()
+        ->and($thirdReport->plantings)->toHaveCount(2);
 });
 
 test('seedling summary returns numeric totals for multiple species', function () {
