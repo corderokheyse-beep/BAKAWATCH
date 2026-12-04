@@ -12,8 +12,9 @@ import api from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import type { Report, PaginatedResponse, ReportCategory } from '@/lib/types'
 import { formatDate, getReportPhotoUrls } from '@/lib/utils'
-import { Search, MapPin, Calendar, Leaf, FileText, Plus, AlertTriangle, Sprout, Bug, Droplets } from 'lucide-react'
+import { Search, MapPin, Calendar, Leaf, FileText, Plus, AlertTriangle, Sprout, Bug, Droplets, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import toast from 'react-hot-toast'
 
 export default function ReportsPage() {
   const { user, isFieldWorker } = useAuth()
@@ -27,6 +28,7 @@ export default function ReportsPage() {
   // then overridden to mine:true for field workers once auth resolves.
   const [filters, setFilters]   = useState({ search: '', status: '', category: '', mine: false })
   const [mineInitialized, setMineInitialized] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
 
   // Prevent SSR/client mismatch
   useEffect(() => { setMounted(true) }, [])
@@ -66,6 +68,24 @@ export default function ReportsPage() {
   function handleFilter(key: string, value: string | boolean) {
     setFilters(f => ({ ...f, [key]: value }))
     setPage(1)
+  }
+
+  async function handleDelete(report: Report) {
+    if (!confirm(`Delete "${report.title}"? This action cannot be undone.`)) return
+    setDeletingId(report.id)
+    try {
+      await api.delete(`/reports/${report.id}`)
+      toast.success('Report deleted.')
+      setData(prev => prev ? {
+        ...prev,
+        total: Math.max(0, prev.total - 1),
+        data: prev.data.filter(item => item.id !== report.id),
+      } : prev)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Could not delete this report.')
+    } finally {
+      setDeletingId(null)
+    }
   }
 
   return (
@@ -216,7 +236,26 @@ export default function ReportsPage() {
                     </div>
                   </div>
                 </Link>
-                {(canReviewReports || (isBantayBakawan && report.user_id === user?.id)) && <Link href={`/reports/${report.id}#timeline`} className="m-4 mt-0 min-h-10 inline-flex items-center justify-center rounded-xl border border-primary-200 px-4 text-sm font-semibold text-primary-700 hover:bg-primary-50">Add Update</Link>}
+                {(canReviewReports || (isBantayBakawan && report.user_id === user?.id) || (report.report_type !== 'event_accomplishment' && report.user_id === user?.id)) && (
+                  <div className="m-4 mt-0 flex items-center justify-between gap-2">
+                    {(canReviewReports || (isBantayBakawan && report.user_id === user?.id)) ? (
+                      <Link href={`/reports/${report.id}#timeline`} className="min-h-10 inline-flex items-center justify-center rounded-xl border border-primary-200 px-4 text-sm font-semibold text-primary-700 hover:bg-primary-50">
+                        Add Update
+                      </Link>
+                    ) : <span />}
+                    {report.report_type !== 'event_accomplishment' && (canReviewReports || report.user_id === user?.id) && (
+                      <button
+                        type="button"
+                        disabled={deletingId === report.id}
+                        onClick={() => handleDelete(report)}
+                        className="min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 px-3.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        {deletingId === report.id ? 'Deleting...' : 'Delete'}
+                      </button>
+                    )}
+                  </div>
+                )}
                 </article>
               ))}
             </div>
