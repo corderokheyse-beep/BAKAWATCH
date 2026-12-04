@@ -13,6 +13,7 @@ export interface RestorationAnalyticsData {
   total_sites: number
   plantation_records: number
   planted_hectares: number
+  protected_area_ha?: number
   monitored_records: number
   survival_rate: number | null
   monitoring_coverage: number | null
@@ -69,8 +70,8 @@ export default function RestorationAnalyticsSection({ data }: { data: Restoratio
         <OverviewMetric
           icon={TreePine}
           label="Recorded planted area"
-          value={`${data.planted_hectares.toLocaleString(undefined, { maximumFractionDigits: 1 })} ha`}
-          detail="Sum of site planted hectares"
+          value={`${(data.protected_area_ha ?? data.planted_hectares).toLocaleString(undefined, { maximumFractionDigits: 1 })} ha`}
+          detail="Sum of site protected / planted hectares"
           color="text-teal-600"
           background="bg-teal-50"
         />

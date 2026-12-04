@@ -338,6 +338,7 @@ class AnalyticsService
             'total_trees_planted' => $this->totalPlantedTrees(),
             'inventory_planted' => $this->inventoryPlantedTrees(),
             'planted_hectares' => round((float) RestorationSite::sum('planted_hectares'), 2),
+            'protected_area_ha' => round((float) RestorationSite::sum('area_hectares'), 1),
             'monitored_records' => $survival['monitored_count'],
             'survival_rate' => $survival['survival_rate'],
             'monitoring_coverage' => $survival['coverage_percent'],
