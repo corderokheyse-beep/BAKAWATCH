@@ -401,20 +401,14 @@ class AnalyticsService
             return ($this->plantedTreesBySite())[$siteId] ?? 0;
         }
 
-        $inventoryPlanted = $this->inventoryPlantedTrees(null);
-        $plantationRecords = 0;
-        if (\Illuminate\Support\Facades\Schema::hasTable('plantation_records')) {
-            $hasSeedlingsCol = $this->columnExists('plantation_records', 'seedlings_planted');
-            $plantationRecords = $hasSeedlingsCol
-                ? (int) DB::table('plantation_records')->selectRaw('COALESCE(SUM(COALESCE(seedlings_planted, 1)), 0) AS total')->value('total')
-                : (int) DB::table('plantation_records')->count();
+        $bySite = $this->plantedTreesBySite();
+        $activeSiteIds = \App\Models\RestorationSite::pluck('id')->all();
+        $siteTotal = 0;
+        foreach ($activeSiteIds as $id) {
+            $siteTotal += $bySite[(int) $id] ?? 0;
         }
-        $projectTrees = ($this->columnExists('restoration_projects', 'restoration_site_id')
-            && $this->columnExists('restoration_projects', 'trees_planted'))
-            ? (int) DB::table('restoration_projects')->sum('trees_planted')
-            : 0;
 
-        return max($inventoryPlanted, $plantationRecords) + $projectTrees;
+        return $siteTotal;
     }
 
     /**
