@@ -96,10 +96,9 @@ class PlantingEventController extends Controller
             ->map(fn($e) => array_merge($e->toArray(), [
                 'status' => $this->displayStatus($e),
                 'remaining_capacity' => max(0, $e->max_volunteers - $e->registrations_count),
-                'can_report_accomplishment' => $request->user()?->role === 'field_worker'
-                    && $e->status !== 'cancelled'
+                'can_report_accomplishment' => $e->status !== 'cancelled'
                     && ($e->status === 'completed' || $e->scheduled_at->copy()->endOfDay()->lte(now()))
-                    && \App\Models\RestorationSite::whereKey($e->restoration_site_id)->where('assigned_to', $request->user()->id)->exists(),
+                    && EventAccomplishmentReportController::canFieldWorkerReport($request->user(), $e),
                 'report_submitted' => (bool) $e->accomplishment_reports_exists,
             ]));
 

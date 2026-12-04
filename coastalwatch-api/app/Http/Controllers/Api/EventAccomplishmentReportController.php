@@ -21,11 +21,28 @@ class EventAccomplishmentReportController extends Controller
 {
     public function __construct(private CloudinaryService $cloudinary) {}
 
+    public static function canFieldWorkerReport(?User $user, PlantingEvent $event): bool
+    {
+        if (! $user || $user->role !== 'field_worker') {
+            return false;
+        }
+        $site = $event->relationLoaded('site') ? $event->site : $event->site()->first();
+        if (! $site || $site->assigned_to === null || (int) $site->assigned_to === (int) $user->id) {
+            return true;
+        }
+
+        return \App\Models\EventAttendanceConfirmation::where('planting_event_id', $event->id)
+            ->where('user_id', $user->id)
+            ->exists()
+            || \App\Models\EventRegistration::where('planting_event_id', $event->id)
+                ->where('user_id', $user->id)
+                ->exists();
+    }
+
     public function mine(Request $request, PlantingEvent $plantingEvent): JsonResponse
     {
-        $site = $plantingEvent->site;
-        if ($request->user()->role !== 'field_worker' || (int) $site->assigned_to !== (int) $request->user()->id) {
-            abort(403, 'Only the Bantay Bakawan assigned to this event site can view its accomplishment report.');
+        if (! self::canFieldWorkerReport($request->user(), $plantingEvent)) {
+            abort(403, 'Only an assigned or participating Bantay Bakawan can view this accomplishment report.');
         }
         return response()->json(EventAccomplishmentReport::where('planting_event_id', $plantingEvent->id)
             ->with('user:id,name,role')->first());
@@ -40,9 +57,8 @@ class EventAccomplishmentReportController extends Controller
 
     public function dispatchSummary(Request $request, PlantingEvent $plantingEvent): JsonResponse
     {
-        $site = $plantingEvent->site;
-        if ($request->user()->role !== 'field_worker' || (int) $site->assigned_to !== (int) $request->user()->id) {
-            abort(403, 'Only the Bantay Bakawan assigned to this event site can view its seedling dispatch.');
+        if (! self::canFieldWorkerReport($request->user(), $plantingEvent)) {
+            abort(403, 'Only an assigned or participating Bantay Bakawan can view this seedling dispatch.');
         }
 
         $allocations = EventSeedlingAllocation::query()
@@ -78,8 +94,8 @@ class EventAccomplishmentReportController extends Controller
     {
         $user = $request->user();
         $site = $plantingEvent->site;
-        if ($user->role !== 'field_worker' || (int) $site->assigned_to !== (int) $user->id) {
-            abort(403, 'Only the Bantay Bakawan assigned to this event site can submit its accomplishment report.');
+        if (! self::canFieldWorkerReport($user, $plantingEvent)) {
+            abort(403, 'Only an assigned or participating Bantay Bakawan can submit its accomplishment report.');
         }
         if ($plantingEvent->status !== 'completed' && $plantingEvent->scheduled_at->copy()->endOfDay()->isFuture()) {
             return response()->json(['message' => 'An accomplishment report can only be filed after the event.'], 422);
