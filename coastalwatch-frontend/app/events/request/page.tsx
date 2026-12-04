@@ -55,6 +55,7 @@ export default function EventRequestPage() {
   const [editingId, setEditingId] = useState<number | null>(null)
   const [legacySeedlingQuantities, setLegacySeedlingQuantities] = useState(false)
   const [confirmSubmit, setConfirmSubmit] = useState(false)
+  const [unavailableDates, setUnavailableDates] = useState<Array<{ date: string; event_name: string }>>([])
 
   const loadSeedlingAvailability = useCallback(async (siteId?: string) => {
     setAvailabilityLoading(true)
@@ -79,6 +80,9 @@ export default function EventRequestPage() {
       .then(allSites => setSites(getDisplayedMangroveSites(allSites.filter(site => site.status === 'active'))))
       .catch(() => toast.error('Could not load the active restoration sites.'))
     fetchSpecies().then(setSpecies).catch(() => {})
+    api.get<{ taken_events?: Array<{ date: string; event_name: string }> }>('/event-requests/unavailable-dates')
+      .then(({ data }) => setUnavailableDates(Array.isArray(data?.taken_events) ? data.taken_events : []))
+      .catch(() => {})
     const requestedEditId = Number(new URLSearchParams(window.location.search).get('edit'))
     if (requestedEditId) {
       api.get('/event-requests/mine').then(({ data }) => {
@@ -228,6 +232,9 @@ export default function EventRequestPage() {
     })
   }, [seedlingAvailability, species, availabilityLoading])
 
+  const takenDateMap = new Map(unavailableDates.map(item => [item.date, item.event_name]))
+  const selectedDateConflict = form.preferred_date ? takenDateMap.get(form.preferred_date) : undefined
+
   const validate = (): boolean => {
     const errs: Record<string, string> = {}
     if (!form.organization_name.trim()) errs.organization_name = 'Organization name is required.'
@@ -238,6 +245,7 @@ export default function EventRequestPage() {
     else if (!/\S+@\S+\.\S+/.test(form.contact_email)) errs.contact_email = 'Enter a valid email.'
     if (!form.event_name.trim())        errs.event_name        = 'Event name is required.'
     if (!form.preferred_date)           errs.preferred_date    = 'Preferred date is required.'
+    else if (takenDateMap.has(form.preferred_date)) errs.preferred_date = 'This preferred date is already unavailable because another event has been approved. Please choose another date.'
     if (!form.expected_participants || Number(form.expected_participants) < 1)
       errs.expected_participants = 'Enter the expected number of participants.'
     if (requestedSeedlings < 1)
@@ -459,12 +467,25 @@ export default function EventRequestPage() {
                 <label className="label">Preferred Date *</label>
                 <div className="relative">
                   <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input type="date" className={cn('input pl-9', errors.preferred_date && 'border-red-400')}
+                  <input type="date" className={cn('input pl-9', (errors.preferred_date || selectedDateConflict) && 'border-red-400')}
                     min={minDate}
                     value={form.preferred_date} onChange={set('preferred_date')}
                     suppressHydrationWarning />
                 </div>
-                {errors.preferred_date && <p className="text-xs text-red-500 mt-1">{errors.preferred_date}</p>}
+                {selectedDateConflict ? (
+                  <p className="mt-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700">
+                    Unavailable — This date is already taken by an approved event ({selectedDateConflict}). Please choose another date.
+                  </p>
+                ) : errors.preferred_date ? (
+                  <p className="text-xs text-red-500 mt-1">{errors.preferred_date}</p>
+                ) : null}
+                {unavailableDates.length > 0 && !selectedDateConflict && (
+                  <p className="mt-1.5 text-[11px] text-amber-700">
+                    Unavailable dates (already booked):{' '}
+                    {unavailableDates.slice(0, 6).map(item => new Date(`${item.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })).join(', ')}
+                    {unavailableDates.length > 6 ? ` (+${unavailableDates.length - 6} more)` : ''}
+                  </p>
+                )}
                 <EventScheduleConditionHint dateStr={form.preferred_date} />
               </div>
               <div>

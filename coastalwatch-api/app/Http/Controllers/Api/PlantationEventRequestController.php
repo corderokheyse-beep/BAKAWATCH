@@ -12,12 +12,14 @@ use App\Models\PlantingEvent;
 use App\Models\RestorationSite;
 use App\Models\SeedlingInventory;
 use App\Models\User;
+use App\Notifications\EventRequestDateTakenNotification;
 use App\Notifications\EventRequestSubmittedNotification;
 use App\Notifications\EventRequestReviewedNotification;
 use App\Notifications\EventRequestStatusNotification;
 use App\Notifications\NewPlantingEventNotification;
 use App\Services\EventSeedlingDispatchService;
 use App\Services\MangroveInventoryMatcher;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,6 +51,13 @@ class PlantationEventRequestController extends Controller
             'expected_participants'=> 'required|integer|min:1|max:500',
             'purpose'              => 'nullable|string|max:2000',
         ]);
+
+        $preferredDate = Carbon::parse($validated['preferred_date'])->toDateString();
+        if ($this->findDateConflict($preferredDate) !== null) {
+            throw ValidationException::withMessages([
+                'preferred_date' => ['This preferred date is already unavailable because another event has been approved. Please choose another date.'],
+            ]);
+        }
 
         $quantities = $this->validateSeedlingQuantities(
             $validated['seedling_quantities'],
@@ -433,6 +442,16 @@ class PlantationEventRequestController extends Controller
             return response()->json(['message' => 'Cannot revert an event request to pending after seedlings have already been dispatched.'], 422);
         }
 
+        $approvedDate = null;
+        if ($validated['status'] === 'approved') {
+            $approvedDate = Carbon::parse($validated['scheduled_at'] ?? $plantationEventRequest->preferred_date)->toDateString();
+            if ($this->findDateConflict($approvedDate, $plantationEventRequest->id) !== null) {
+                throw ValidationException::withMessages([
+                    'preferred_date' => ["Cannot approve: {$approvedDate} is already taken by another approved event. Only one event can be accommodated per day."],
+                ]);
+            }
+        }
+
         $old = $plantationEventRequest->only(['status', 'admin_notes']);
 
         $plantationEventRequest->update([
@@ -508,6 +527,32 @@ class PlantationEventRequestController extends Controller
             }
         }
 
+        $competingPendingIds = [];
+        if ($validated['status'] === 'approved' && $approvedDate) {
+            $competingPending = PlantationEventRequest::query()
+                ->where('id', '!=', $plantationEventRequest->id)
+                ->where('status', 'pending')
+                ->whereDate('preferred_date', $approvedDate)
+                ->get();
+
+            foreach ($competingPending as $otherRequest) {
+                if ($otherRequest->requester_id) {
+                    $competingPendingIds[] = (int) $otherRequest->requester_id;
+                }
+                try {
+                    $requesterUser = $otherRequest->requester_id ? User::find($otherRequest->requester_id) : null;
+                    if ($requesterUser) {
+                        $requesterUser->notify(new EventRequestDateTakenNotification($otherRequest, $approvedDate));
+                    } elseif ($otherRequest->contact_email) {
+                        Notification::route('mail', $otherRequest->contact_email)
+                            ->notify(new EventRequestDateTakenNotification($otherRequest, $approvedDate));
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Competing event request date-taken notification failed: ' . $e->getMessage());
+                }
+            }
+        }
+
         // Notify colleagues about the review decision
         $colleagues = User::whereIn('role', ['menro', 'staff', 'admin'])
             ->where('is_active', true)
@@ -529,8 +574,9 @@ class PlantationEventRequestController extends Controller
         $reqStatus = $validated['status'];
         $reviewerId = auth()->id();
         $reviewerName = auth()->user()->name;
-        dispatch(function () use ($reqId, $reqOrgName, $reqEventName, $reqStatus, $reviewerId, $reviewerName) {
+        dispatch(function () use ($reqId, $reqOrgName, $reqEventName, $reqStatus, $reviewerId, $reviewerName, $competingPendingIds, $approvedDate) {
             try {
+                $fcm = app(\App\Services\FcmService::class);
                 $tokens = \App\Models\User::whereIn('role', ['menro', 'staff', 'admin'])
                     ->where('id', '!=', $reviewerId)
                     ->whereNotNull('fcm_token')
@@ -538,12 +584,23 @@ class PlantationEventRequestController extends Controller
                     ->toArray();
                 if (! empty($tokens)) {
                     $statusLabel = ucfirst($reqStatus);
-                    app(\App\Services\FcmService::class)->sendToMultiple(
+                    $fcm->sendToMultiple(
                         $tokens,
                         "Event Request {$statusLabel}",
                         "'{$reqOrgName}' request was {$reqStatus} by {$reviewerName}.",
                         ['type' => 'event_request_reviewed', 'request_id' => (string) $reqId]
                     );
+                }
+                if ($approvedDate && ! empty($competingPendingIds)) {
+                    $formattedDate = Carbon::parse($approvedDate)->format('M j, Y');
+                    foreach (array_unique($competingPendingIds) as $otherUserId) {
+                        $fcm->notifyUserId(
+                            $otherUserId,
+                            'Preferred Date Already Taken',
+                            "The preferred date ({$formattedDate}) for your event request was already taken by another approved event. Please choose another date.",
+                            ['type' => 'event_request_date_taken', 'preferred_date' => $approvedDate]
+                        );
+                    }
                 }
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('FCM event request reviewed notification failed: ' . $e->getMessage());
@@ -600,6 +657,13 @@ class PlantationEventRequestController extends Controller
             'expected_participants' => 'required|integer|min:1|max:500',
             'purpose' => 'nullable|string|max:2000',
         ]);
+        $preferredDate = Carbon::parse($validated['preferred_date'])->toDateString();
+        if ($this->findDateConflict($preferredDate) !== null) {
+            throw ValidationException::withMessages([
+                'preferred_date' => ['This preferred date is already unavailable because another event has been approved. Please choose another date.'],
+            ]);
+        }
+
         $quantities = $this->validateSeedlingQuantities(
             $validated['seedling_quantities'],
             (int) $validated['preferred_restoration_site_id'],
@@ -708,5 +772,68 @@ class PlantationEventRequestController extends Controller
             ->get();
 
         return response()->json($requests);
+    }
+
+    /** Public — list upcoming dates that already have an approved/scheduled event. */
+    public function unavailableDates(): JsonResponse
+    {
+        $today = now()->toDateString();
+        $taken = [];
+
+        $approvedRequests = PlantationEventRequest::query()
+            ->where('status', 'approved')
+            ->whereDate('preferred_date', '>=', $today)
+            ->whereDoesntHave('plantingEvent', fn ($q) => $q->where('status', 'cancelled'))
+            ->get(['preferred_date', 'event_name']);
+
+        foreach ($approvedRequests as $req) {
+            $date = $req->preferred_date->toDateString();
+            $taken[$date] ??= $req->event_name;
+        }
+
+        $scheduledEvents = PlantingEvent::query()
+            ->where('status', '!=', 'cancelled')
+            ->whereDate('scheduled_at', '>=', $today)
+            ->get(['scheduled_at', 'name']);
+
+        foreach ($scheduledEvents as $event) {
+            $date = $event->scheduled_at->toDateString();
+            $taken[$date] ??= $event->name;
+        }
+
+        ksort($taken);
+
+        return response()->json([
+            'dates' => array_keys($taken),
+            'taken_events' => collect($taken)->map(fn ($eventName, $date) => [
+                'date' => $date,
+                'event_name' => $eventName,
+            ])->values(),
+        ]);
+    }
+
+    private function findDateConflict(string $date, ?int $ignoreRequestId = null): ?string
+    {
+        $approvedRequest = PlantationEventRequest::query()
+            ->where('status', 'approved')
+            ->whereDate('preferred_date', $date)
+            ->when($ignoreRequestId !== null, fn ($q) => $q->where('id', '!=', $ignoreRequestId))
+            ->whereDoesntHave('plantingEvent', fn ($q) => $q->where('status', 'cancelled'))
+            ->first();
+
+        if ($approvedRequest) {
+            return $approvedRequest->event_name;
+        }
+
+        $scheduledEvent = PlantingEvent::query()
+            ->where('status', '!=', 'cancelled')
+            ->whereDate('scheduled_at', $date)
+            ->when($ignoreRequestId !== null, fn ($q) => $q->where(function ($sub) use ($ignoreRequestId) {
+                $sub->whereNull('source_request_id')
+                    ->orWhere('source_request_id', '!=', $ignoreRequestId);
+            }))
+            ->first();
+
+        return $scheduledEvent?->name;
     }
 }

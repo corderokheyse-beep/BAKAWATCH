@@ -302,6 +302,7 @@ Route::post('/events/{plantingEvent}/register-public', [PlantingEventController:
 // Public — plantation event requests (anyone can submit)
 Route::middleware('optional.auth')->post('/event-requests', [PlantationEventRequestController::class, 'store']);
 Route::get('/event-requests/pending-count',  [PlantationEventRequestController::class, 'pendingCount']);
+Route::get('/event-requests/unavailable-dates', [PlantationEventRequestController::class, 'unavailableDates']);
 
 // Authenticated field worker / volunteer / community participant
 Route::middleware('auth:sanctum')->group(function () {
