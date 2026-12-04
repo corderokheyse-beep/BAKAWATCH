@@ -13,6 +13,7 @@ import Badge from '@/components/ui/Badge'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageHeroBanner from '@/components/ui/PageHeroBanner'
 import { cn, formatDate, resolveImageUrl, getReportPhotoUrls } from '@/lib/utils'
+import { formatPdfFieldValue, installPdfTextSanitizer } from '@/lib/pdf-text'
 import type { RestorationSite, GeneratedReport, Report, ReportType, ReportStatus, PaginatedResponse } from '@/lib/types'
 import {
   FileText, AlertTriangle, CheckCircle, XCircle, Clock,
@@ -285,9 +286,10 @@ async function buildThreatMonitoringPdf(
   const cases = p.cases ?? []
   for (let i = 0; i < cases.length; i++) {
     const cs = cases[i]
-    ensure(14)
     doc.setFontSize(9.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(26, 71, 49)
-    doc.text(`Case ${i + 1}: ${cs.title}  (${cs.ref})`, 14, getY()); setY(getY() + 5)
+    const caseTitleLines: string[] = doc.splitTextToSize(`Case ${i + 1}: ${cs.title}  (${cs.ref})`, pageW - 28)
+    ensure(8 + caseTitleLines.length * 4.5)
+    doc.text(caseTitleLines, 14, getY()); setY(getY() + caseTitleLines.length * 4.5 + 1.5)
 
     // Case info table
     autoTable(doc, {
@@ -348,8 +350,9 @@ async function buildThreatMonitoringPdf(
           maintenance_remarks: 'Maintenance and field remarks',
         }
         for (const [key, value] of Object.entries(update.fields ?? {})) {
-          if (value === null || value === undefined || value === '') continue
-          detailRows.push([fieldLabels[key] ?? key.replaceAll('_', ' '), String(value)])
+          const formatted = formatPdfFieldValue(key, value)
+          if (!formatted) continue
+          detailRows.push([fieldLabels[key] ?? key.replaceAll('_', ' '), formatted])
         }
         if (update.observation && !detailRows.some(([label]) => label.includes('field notes') || label.includes('remarks'))) {
           detailRows.push(['Observation / field notes', update.observation])
@@ -737,7 +740,7 @@ export default function MangroveReportsPage() {
     try {
       const { jsPDF }  = await import('jspdf')
       const autoTable  = (await import('jspdf-autotable')).default
-      const doc        = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+      const doc        = installPdfTextSanitizer(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }))
       const pageW      = doc.internal.pageSize.getWidth()
       let y            = 15
 
@@ -850,7 +853,7 @@ export default function MangroveReportsPage() {
 
       const { jsPDF }  = await import('jspdf')
       const autoTable  = (await import('jspdf-autotable')).default
-      const doc        = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+      const doc        = installPdfTextSanitizer(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }))
       const pageW      = doc.internal.pageSize.getWidth()
       let y            = 15
 

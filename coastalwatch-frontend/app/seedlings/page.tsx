@@ -16,6 +16,7 @@ import type {
   SeedlingInventory, RestorationSite, SeedlingSummaryItem, MangroveSpecies, Nursery,
 } from '@/lib/types'
 import { formatDate } from '@/lib/utils'
+import { installPdfTextSanitizer } from '@/lib/pdf-text'
 import { zonationLabel, getZonation, ZONE_DESCRIPTIONS, resolveSpeciesScientificName } from '@/lib/mangrove-zonation'
 import { fetchInventoryPeriodSummary } from '@/lib/mangrove-api'
 import type { InventoryPeriodSummary } from '@/lib/types'
@@ -447,7 +448,7 @@ export default function SeedlingsPage() {
     try {
       const { jsPDF } = await import('jspdf')
       const autoTable = (await import('jspdf-autotable')).default
-      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+      const doc = installPdfTextSanitizer(new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }))
       const pageW = doc.internal.pageSize.getWidth()
       const brand: [number, number, number] = [26, 71, 49]
       const periodLabel = periodFilter === 'all' ? 'All records'

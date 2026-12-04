@@ -12,6 +12,7 @@
 
 import api from '@/lib/api'
 import { getReportPhotoUrls } from '@/lib/utils'
+import { installPdfTextSanitizer } from '@/lib/pdf-text'
 import type { Report, RestorationSite, SitePhoto } from '@/lib/types'
 
 const BRAND: [number, number, number] = [26, 71, 49] // #1a4731 forest green
@@ -87,7 +88,7 @@ async function imageToDataUrl(url: string): Promise<{ data: string; fmt: string 
 async function makeDoc(titleLine: string, subtitle: string) {
   const { jsPDF } = await import('jspdf')
   const autoTable = (await import('jspdf-autotable')).default
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const doc = installPdfTextSanitizer(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }))
   const pageW = doc.internal.pageSize.getWidth()
   const pageH = doc.internal.pageSize.getHeight()
   let y = 15
