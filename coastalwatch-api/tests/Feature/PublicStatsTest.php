@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\MangroveSpecies;
+use App\Models\MonitoringRecord;
 use App\Models\PlantationRecord;
 use App\Models\RestorationSite;
 use App\Models\SeedlingInventory;
@@ -41,12 +42,26 @@ test('public stats returns live trees_planted count matching per-site analytics 
         ->assertOk()
         ->assertJsonPath('trees_planted', 481);
 
-    PlantationRecord::create([
+    $recordB = PlantationRecord::create([
         'restoration_site_id' => $siteB->id,
         'submitted_by' => $menro->id,
         'species_name' => 'Avicennia marina',
-        'seedlings_planted' => 67,
+        'seedlings_planted' => 208,
         'date_planted' => now()->toDateString(),
+        'latitude' => 12.97,
+        'longitude' => 121.49,
+    ]);
+
+    MonitoringRecord::create([
+        'plantation_record_id' => $recordB->id,
+        'submitted_by' => $menro->id,
+        'monitoring_date' => now()->toDateString(),
+        'height_cm' => 45.0,
+        'diameter_cm' => 2.1,
+        'growth_stage' => 'seedling',
+        'survival_status' => 'alive',
+        'survived_count' => 203,
+        'dead_count' => 5,
         'latitude' => 12.97,
         'longitude' => 121.49,
     ]);
@@ -58,6 +73,7 @@ test('public stats returns live trees_planted count matching per-site analytics 
 
     $this->getJson('/api/public/stats')
         ->assertOk()
-        ->assertJsonPath('trees_planted', 548)
-        ->assertJsonPath('species_monitored', 2);
+        ->assertJsonPath('trees_planted', 689)
+        ->assertJsonPath('species_monitored', 2)
+        ->assertJsonPath('survival_rate', 97.6);
 });

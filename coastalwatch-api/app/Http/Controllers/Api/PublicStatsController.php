@@ -10,7 +10,6 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\AnalyticsService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 
 class PublicStatsController extends Controller
 {
@@ -25,7 +24,7 @@ class PublicStatsController extends Controller
         $sites = RestorationSite::count();
 
         // Species monitored across active Gloria restoration sites (distinct documented species).
-        $speciesMonitored = (int) DB::table('restoration_site_species as rss')
+        $speciesMonitored = (int) \Illuminate\Support\Facades\DB::table('restoration_site_species as rss')
             ->join('restoration_sites as rs', 'rs.id', '=', 'rss.restoration_site_id')
             ->whereNull('rs.deleted_at')
             ->distinct()
@@ -40,21 +39,9 @@ class PublicStatsController extends Controller
         // Total protected area from real site areas (hectares, 1 dp).
         $protectedArea = round((float) RestorationSite::sum('area_hectares'), 1);
 
-        // System-wide survival rate from actual monitoring (latest obs per record).
-        $row = DB::selectOne(
-            "SELECT
-                COUNT(mr_last.survival_status) AS monitored,
-                COUNT(CASE WHEN mr_last.survival_status = 'alive' THEN 1 END) AS alive
-            FROM plantation_records pr
-            LEFT JOIN (
-                SELECT mr.plantation_record_id, mr.survival_status,
-                       ROW_NUMBER() OVER (PARTITION BY mr.plantation_record_id ORDER BY mr.monitoring_date DESC) AS rn
-                FROM monitoring_records mr
-            ) mr_last ON mr_last.plantation_record_id = pr.id AND mr_last.rn = 1"
-        );
-        $monitored    = (int) ($row->monitored ?? 0);
-        $alive        = (int) ($row->alive ?? 0);
-        $survivalRate = $monitored > 0 ? round($alive * 100.0 / $monitored, 0) : null;
+        // System-wide survival rate using the same configured calculation as the dashboard/analytics.
+        $survival = $analytics->overallSurvivalSummary();
+        $survivalRate = $survival['survival_rate'] !== null ? round($survival['survival_rate'], 1) : null;
 
             $activeProjects = RestorationProject::where('status', 'active')->count();
             $activeSites    = RestorationSite::where('status', 'active')->count();

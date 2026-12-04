@@ -41,13 +41,21 @@ class AnalyticsService
 
         $aliveExpr = "CASE
             WHEN mr_last.survived_count IS NOT NULL OR mr_last.dead_count IS NOT NULL
-                THEN LEAST({$baselineExpr}, GREATEST(COALESCE(mr_last.survived_count, 0), 0))
+                THEN CASE
+                    WHEN COALESCE(mr_last.survived_count, 0) <= 0 THEN 0
+                    WHEN COALESCE(mr_last.survived_count, 0) >= {$baselineExpr} THEN {$baselineExpr}
+                    ELSE COALESCE(mr_last.survived_count, 0)
+                END
             WHEN mr_last.survival_status = 'alive' THEN {$baselineExpr}
             ELSE 0
         END";
         $deadExpr = "CASE
             WHEN mr_last.survived_count IS NOT NULL OR mr_last.dead_count IS NOT NULL
-                THEN LEAST({$baselineExpr}, GREATEST(COALESCE(mr_last.dead_count, 0), 0))
+                THEN CASE
+                    WHEN COALESCE(mr_last.dead_count, 0) <= 0 THEN 0
+                    WHEN COALESCE(mr_last.dead_count, 0) >= {$baselineExpr} THEN {$baselineExpr}
+                    ELSE COALESCE(mr_last.dead_count, 0)
+                END
             WHEN mr_last.survival_status = 'dead' THEN {$baselineExpr}
             ELSE 0
         END";
@@ -143,7 +151,11 @@ class AnalyticsService
 
         $aliveExpr = "CASE
             WHEN mr_last.survived_count IS NOT NULL OR mr_last.dead_count IS NOT NULL
-                THEN LEAST({$baselineExpr}, GREATEST(COALESCE(mr_last.survived_count, 0), 0))
+                THEN CASE
+                    WHEN COALESCE(mr_last.survived_count, 0) <= 0 THEN 0
+                    WHEN COALESCE(mr_last.survived_count, 0) >= {$baselineExpr} THEN {$baselineExpr}
+                    ELSE COALESCE(mr_last.survived_count, 0)
+                END
             WHEN mr_last.survival_status = 'alive' THEN {$baselineExpr}
             ELSE 0
         END";
@@ -214,13 +226,21 @@ class AnalyticsService
 
         $aliveExpr = "CASE
             WHEN mr_last.survived_count IS NOT NULL OR mr_last.dead_count IS NOT NULL
-                THEN LEAST({$baselineExpr}, GREATEST(COALESCE(mr_last.survived_count, 0), 0))
+                THEN CASE
+                    WHEN COALESCE(mr_last.survived_count, 0) <= 0 THEN 0
+                    WHEN COALESCE(mr_last.survived_count, 0) >= {$baselineExpr} THEN {$baselineExpr}
+                    ELSE COALESCE(mr_last.survived_count, 0)
+                END
             WHEN mr_last.survival_status = 'alive' THEN {$baselineExpr}
             ELSE 0
         END";
         $deadExpr = "CASE
             WHEN mr_last.survived_count IS NOT NULL OR mr_last.dead_count IS NOT NULL
-                THEN LEAST({$baselineExpr}, GREATEST(COALESCE(mr_last.dead_count, 0), 0))
+                THEN CASE
+                    WHEN COALESCE(mr_last.dead_count, 0) <= 0 THEN 0
+                    WHEN COALESCE(mr_last.dead_count, 0) >= {$baselineExpr} THEN {$baselineExpr}
+                    ELSE COALESCE(mr_last.dead_count, 0)
+                END
             WHEN mr_last.survival_status = 'dead' THEN {$baselineExpr}
             ELSE 0
         END";
