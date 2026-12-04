@@ -11,7 +11,7 @@ import type { MangroveSpecies, PlantingEvent } from '@/lib/types'
 import api from '@/lib/api'
 import { formatDate } from '@/lib/utils'
 import { readJpegGps } from '@/lib/exif-gps'
-import { X, AlertTriangle } from 'lucide-react'
+import { X, AlertTriangle, Award, MapPin, CalendarDays, Users, Camera, Sprout } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 const MAX_BYTES = 10 * 1024 * 1024
@@ -76,7 +76,8 @@ export default function EventAccomplishmentPage() {
       .then(([past, speciesList, mine, dispatchResult]) => {
         const found = past.find(e => e.id === eventId)
         if (!found || !found.can_report_accomplishment) { toast.error('This event is not assigned to your site.'); router.replace('/events'); return }
-        setEvent(found); setSpecies(speciesList); setExisting(mine.data); setDispatch(dispatchResult.data)
+        const validExisting = mine.data && typeof mine.data === 'object' && 'id' in mine.data ? mine.data : null
+        setEvent(found); setSpecies(speciesList); setExisting(validExisting); setDispatch(dispatchResult.data)
       })
       .catch(() => toast.error('Could not load event report details.'))
       .finally(() => setLoading(false))
@@ -186,13 +187,88 @@ export default function EventAccomplishmentPage() {
 
   if (loading) return <SidebarLayout><LoadingSpinner /></SidebarLayout>
   if (!event) return <SidebarLayout><div className="p-6">Event not found.</div></SidebarLayout>
-  return <SidebarLayout title="Event Accomplishment Report" subtitle="Submit the Day 0 baseline for mangrove growth monitoring">
-    <main className="max-w-2xl mx-auto px-4 py-6 space-y-5">
-      {existing ? <section className="card space-y-2"><h2 className="text-lg font-bold text-green-800">Report Submitted · View Report</h2><p><strong>Event:</strong> {event.name} · {formatDate(event.scheduled_at)}</p><p><strong>Reporter:</strong> {existing.user?.name ?? 'Bantay Bakawan'}</p><p><strong>Submitted:</strong> {existing.submitted_at ? formatDate(existing.submitted_at) : ''}</p>{existing.plantings?.length ? existing.plantings.map((item: any) => <p key={item.mangrove_species_id}><strong>{item.species_name} planted:</strong> {item.seedlings_planted}</p>) : <><p><strong>Species:</strong> {existing.species_name}</p><p><strong>Seedlings planted:</strong> {existing.seedlings_planted}</p></>}<p><strong>Volunteers present:</strong> {existing.volunteers_present}</p>{existing.remarks && <p><strong>Observation / Remarks:</strong> {existing.remarks}</p>}<p><strong>Location:</strong> {existing.latitude ?? '—'}, {existing.longitude ?? '—'}</p><div className="grid grid-cols-2 gap-2">{(existing.photos ?? []).map((photo: any, i: number) => <img key={i} src={photo.url} alt={`Submitted event photo ${i + 1}`} className="rounded-xl w-full aspect-square object-cover" />)}</div></section> : <>
+  return <SidebarLayout title="Event Accomplishment Report" subtitle="Document event outcomes, photos, and Day 0 planting baseline">
+    <main className="max-w-3xl mx-auto px-4 py-6 space-y-5">
+      {existing && existing.id ? (
+        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-7 space-y-5">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              <Award className="w-3.5 h-3.5" /> Event Accomplishment Report
+            </span>
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 leading-snug">{event.name}</h2>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs sm:text-sm text-gray-500 pt-1">
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
+                {existing.site?.name ?? event.site?.name ?? 'Gloria, Oriental Mindoro'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="w-4 h-4 text-emerald-600 shrink-0" />
+                {formatDate(existing.submitted_at ?? event.scheduled_at)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-emerald-600 shrink-0" />
+                Documented by <strong className="text-gray-800">{existing.user?.name ?? 'Bantay Bakawan'}</strong>
+              </span>
+            </div>
+          </div>
+
+          {existing.remarks && (
+            <p className="text-sm sm:text-base text-gray-700 leading-relaxed">{existing.remarks}</p>
+          )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 p-3">
+              <p className="text-gray-500 font-semibold">Seedlings Planted</p>
+              <p className="text-base font-bold text-emerald-800 mt-0.5">
+                {existing.plantings?.length
+                  ? existing.plantings.reduce((s: number, it: any) => s + (Number(it.seedlings_planted) || 0), 0).toLocaleString()
+                  : (existing.seedlings_planted ?? 0).toLocaleString()}
+              </p>
+            </div>
+            <div className="rounded-xl bg-blue-50/70 border border-blue-100 p-3">
+              <p className="text-gray-500 font-semibold">Volunteers Present</p>
+              <p className="text-base font-bold text-blue-800 mt-0.5">{existing.volunteers_present ?? 0}</p>
+            </div>
+            <div className="col-span-2 sm:col-span-1 rounded-xl bg-gray-50 border border-gray-200 p-3">
+              <p className="text-gray-500 font-semibold">Species</p>
+              <p className="text-xs font-bold text-gray-800 mt-0.5 truncate">
+                {existing.plantings?.length
+                  ? existing.plantings.map((it: any) => it.species_name).join(', ')
+                  : (existing.species_name || '—')}
+              </p>
+            </div>
+          </div>
+
+          {(existing.photos ?? []).length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(existing.photos ?? []).map((photo: any, i: number) => (
+                <a
+                  key={i}
+                  href={photo.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-2xl overflow-hidden border border-gray-200 hover:opacity-95 transition-opacity"
+                >
+                  <img
+                    src={photo.url}
+                    alt={`Accomplishment photo ${i + 1}`}
+                    className="w-full h-56 object-cover"
+                  />
+                </a>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : <>
         <section className="card space-y-4">
-          <label className="block text-sm font-semibold">Event Title<input readOnly value={event.name} className="input mt-1 bg-gray-50" /></label>
-          <label className="block text-sm font-semibold">Event Date<input readOnly value={formatDate(event.scheduled_at)} className="input mt-1 bg-gray-50" /></label>
-          <label className="block text-sm font-semibold">Report Submission Date<input readOnly value={today} className="input mt-1 bg-gray-50" /></label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="block text-sm font-semibold">Event Title<input readOnly value={event.name} className="input mt-1 bg-gray-50" /></label>
+            <label className="block text-sm font-semibold">Location / Site<input readOnly value={event.site?.name ?? 'Gloria, Oriental Mindoro'} className="input mt-1 bg-gray-50" /></label>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="block text-sm font-semibold">Event Date<input readOnly value={formatDate(event.scheduled_at)} className="input mt-1 bg-gray-50" /></label>
+            <label className="block text-sm font-semibold">Report Submission Date<input readOnly value={today} className="input mt-1 bg-gray-50" /></label>
+          </div>
           {dispatch?.dispatch_required ? <div className="space-y-3">
             <p className="text-sm font-semibold">Dispatched seedlings planted by species</p>
             {dispatch.allocations.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">MENRO has not dispatched seedlings to this event yet.</p>}
@@ -203,16 +279,36 @@ export default function EventAccomplishmentPage() {
                 onChange={e => setPlantingQuantities(current => ({ ...current, [item.mangrove_species_id]: e.target.value }))} />
             </label>)}
             <p className="text-xs text-gray-500">Total reported planted: {totalDispatchedPlantings.toLocaleString()}</p>
-          </div> : <>
-            <label className="block text-sm font-semibold">Mangrove Species planted<select className="input mt-1" value={speciesId} onChange={e => setSpeciesId(e.target.value)}><option value="">Select species</option>{species.map(item => <option key={item.id} value={item.id}>{item.local_name || item.scientific_name} ({item.scientific_name})</option>)}</select></label>
-            <label className="block text-sm font-semibold">Total Seedlings Planted<input className="input mt-1 min-h-12" type="number" min="0" step="1" value={seedlings} onChange={e => setSeedlings(e.target.value)} /></label>
-          </>}
-          <label className="block text-sm font-semibold">Volunteers Present<input className="input mt-1 min-h-12" type="number" min="0" step="1" value={volunteers} onChange={e => setVolunteers(e.target.value)} /></label>
-          <label className="block text-sm font-semibold">Documentation photos (1–5)<input className="input mt-1 min-h-12" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple onChange={e => void choosePhotos(e.target.files)} /></label>
-          <p className="text-xs text-gray-500">{photos.length} photo(s) selected. Each file must be 10 MB or smaller.</p>
-          {photos.length > 0 && <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{photos.map((file, index) => <div key={`${file.name}-${file.lastModified}`} className="relative"><img src={photoPreviews[index]} alt={file.name} className="rounded-lg aspect-square w-full object-cover" /><button type="button" onClick={() => removePhoto(index)} aria-label={`Remove ${file.name}`} className="absolute right-2 top-2 h-9 w-9 rounded-full bg-white/95 text-gray-700 shadow flex items-center justify-center"><X className="w-4 h-4" /></button></div>)}</div>}
-          {!hasExifGps && photos.length > 0 && <div className="space-y-2"><p className="text-sm text-amber-800 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0" /> GPS location missing. Tap the map to pin the planting spot or use current location.</p><button type="button" className="btn-secondary min-h-11" onClick={useCurrentLocation} disabled={locating}>{locating ? 'Finding current location…' : 'Use current location'}</button><LocationPicker latitude={coordinates?.lat ?? null} longitude={coordinates?.lng ?? null} onChange={(lat, lng) => setCoordinates({ lat, lng })} /></div>}
-          <label className="block text-sm font-semibold">Observation / Remarks <span className="font-normal text-gray-400">(optional)</span><textarea className="input mt-1 min-h-28" maxLength={5000} value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Issues encountered, site condition, weather..." /></label>
+          </div> : <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="block text-sm font-semibold">Mangrove Species Planted *<select className="input mt-1" value={speciesId} onChange={e => setSpeciesId(e.target.value)}><option value="">Select species</option>{species.map(item => <option key={item.id} value={item.id}>{item.local_name || item.scientific_name} ({item.scientific_name})</option>)}</select></label>
+            <label className="block text-sm font-semibold">Total Seedlings Planted *<input className="input mt-1 min-h-11" type="number" min="0" step="1" value={seedlings} onChange={e => setSeedlings(e.target.value)} /></label>
+          </div>}
+          <label className="block text-sm font-semibold">Volunteers / Participants Present *<input className="input mt-1 min-h-11" type="number" min="0" step="1" value={volunteers} onChange={e => setVolunteers(e.target.value)} /></label>
+
+          <label className="block text-sm font-semibold">
+            Activity Description / Remarks
+            <textarea
+              className="input mt-1 min-h-28"
+              maxLength={5000}
+              value={remarks}
+              onChange={e => setRemarks(e.target.value)}
+              placeholder="Describe what was accomplished (e.g. Installed IEC tarps, coastal cleanup, site condition, weather...)"
+            />
+          </label>
+
+          <div className="space-y-2">
+            <label className="block text-sm font-semibold">Documentation Photos (1–5) *</label>
+            <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50 p-5 cursor-pointer transition-colors">
+              <Camera className="w-6 h-6 text-emerald-600" />
+              <span className="text-sm font-semibold text-emerald-800">Click to upload 1–5 documentation photos</span>
+              <span className="text-xs text-gray-500">JPEG, PNG, WebP, or HEIC · Max 10 MB each</span>
+              <input className="hidden" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple onChange={e => void choosePhotos(e.target.files)} />
+            </label>
+            <p className="text-xs text-gray-500">{photos.length} photo(s) selected.</p>
+          </div>
+
+          {photos.length > 0 && <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{photos.map((file, index) => <div key={`${file.name}-${file.lastModified}`} className="relative"><img src={photoPreviews[index]} alt={file.name} className="rounded-xl aspect-video w-full object-cover border border-gray-200" /><button type="button" onClick={() => removePhoto(index)} aria-label={`Remove ${file.name}`} className="absolute right-2 top-2 h-8 w-8 rounded-full bg-white/95 text-gray-700 shadow flex items-center justify-center"><X className="w-4 h-4" /></button></div>)}</div>}
+          {!hasExifGps && photos.length > 0 && <div className="space-y-2"><p className="text-sm text-amber-800 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0" /> GPS location missing. Tap the map to pin the spot or use current location.</p><button type="button" className="btn-secondary min-h-11" onClick={useCurrentLocation} disabled={locating}>{locating ? 'Finding current location…' : 'Use current location'}</button><LocationPicker latitude={coordinates?.lat ?? null} longitude={coordinates?.lng ?? null} onChange={(lat, lng) => setCoordinates({ lat, lng })} /></div>}
         </section>
         <button onClick={submit} disabled={submitting || Boolean(dispatch?.dispatch_required && dispatch.allocations.length === 0)} className="btn-primary min-h-12 w-full justify-center">{submitting ? 'Submitting…' : 'Submit Accomplishment Report'}</button>
       </>}

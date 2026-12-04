@@ -45,7 +45,7 @@ class EventAccomplishmentReportController extends Controller
             abort(403, 'Only an assigned or participating Bantay Bakawan can view this accomplishment report.');
         }
         return response()->json(EventAccomplishmentReport::where('planting_event_id', $plantingEvent->id)
-            ->with('user:id,name,role')->first());
+            ->with(['user:id,name,role', 'site:id,name,barangay'])->first());
     }
 
     public function index(): JsonResponse
