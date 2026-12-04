@@ -11,7 +11,7 @@ import type { MangroveSpecies, PlantingEvent } from '@/lib/types'
 import api from '@/lib/api'
 import { formatDate } from '@/lib/utils'
 import { readJpegGps } from '@/lib/exif-gps'
-import { X, AlertTriangle, Award, MapPin, CalendarDays, Users, Camera, Sprout } from 'lucide-react'
+import { X, AlertTriangle, Award, MapPin, CalendarDays, Users, Camera, Plus, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 const MAX_BYTES = 10 * 1024 * 1024
@@ -38,8 +38,9 @@ export default function EventAccomplishmentPage() {
   } | null>(null)
   const [loading, setLoading] = useState(true)
   const [existing, setExisting] = useState<any>(null)
-  const [speciesId, setSpeciesId] = useState('')
-  const [seedlings, setSeedlings] = useState('0')
+  const [speciesRows, setSpeciesRows] = useState<Array<{ mangrove_species_id: string; seedlings_planted: string }>>([
+    { mangrove_species_id: '', seedlings_planted: '0' },
+  ])
   const [plantingQuantities, setPlantingQuantities] = useState<Record<number, string>>({})
   const [volunteers, setVolunteers] = useState('0')
   const [remarks, setRemarks] = useState('')
@@ -152,11 +153,17 @@ export default function EventAccomplishmentPage() {
       seedlings_planted: Number.parseInt(plantingQuantities[item.mangrove_species_id] ?? '0', 10) || 0,
   }))
   const totalDispatchedPlantings = dispatchedPlantings.reduce((sum, item) => sum + item.seedlings_planted, 0)
+  const totalCustomPlantings = speciesRows.reduce((sum, r) => sum + (Number.parseInt(r.seedlings_planted || '0', 10) || 0), 0)
 
   async function submit() {
-    if (!event || (dispatch?.dispatch_required ? dispatchedPlantings.length === 0 : !speciesId)
-      || photos.length < 1 || !/^\d+$/.test(seedlings) || !/^\d+$/.test(volunteers)) {
-      toast.error('Choose the dispatched species, add 1–5 photos, and enter whole number counts.'); return
+    const validCustom = speciesRows.every(r => r.mangrove_species_id && /^\d+$/.test(r.seedlings_planted))
+    const customIds = speciesRows.map(r => r.mangrove_species_id).filter(Boolean)
+    if (!dispatch?.dispatch_required && customIds.length !== new Set(customIds).size) {
+      toast.error('Each species can only be listed once.'); return
+    }
+    if (!event || (dispatch?.dispatch_required ? dispatchedPlantings.length === 0 : (speciesRows.length === 0 || !validCustom))
+      || photos.length < 1 || !/^\d+$/.test(volunteers)) {
+      toast.error('Select at least one species, add 1–5 photos, and enter whole number counts.'); return
     }
     if (dispatch?.dispatch_required && dispatchedPlantings.some((item, index) => item.seedlings_planted > dispatch.allocations[index].remaining_quantity)) {
       toast.error('Planted quantities cannot exceed the seedlings dispatched to this event.'); return
@@ -170,8 +177,10 @@ export default function EventAccomplishmentPage() {
         body.append(`plantings[${index}][seedlings_planted]`, String(item.seedlings_planted))
       })
     } else {
-      body.append('mangrove_species_id', speciesId)
-      body.append('seedlings_planted', seedlings)
+      speciesRows.forEach((row, index) => {
+        body.append(`plantings[${index}][mangrove_species_id]`, row.mangrove_species_id)
+        body.append(`plantings[${index}][seedlings_planted]`, row.seedlings_planted)
+      })
     }
     body.append('volunteers_present', volunteers)
     body.append('remarks', remarks)
@@ -279,9 +288,66 @@ export default function EventAccomplishmentPage() {
                 onChange={e => setPlantingQuantities(current => ({ ...current, [item.mangrove_species_id]: e.target.value }))} />
             </label>)}
             <p className="text-xs text-gray-500">Total reported planted: {totalDispatchedPlantings.toLocaleString()}</p>
-          </div> : <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block text-sm font-semibold">Mangrove Species Planted *<select className="input mt-1" value={speciesId} onChange={e => setSpeciesId(e.target.value)}><option value="">Select species</option>{species.map(item => <option key={item.id} value={item.id}>{item.local_name || item.scientific_name} ({item.scientific_name})</option>)}</select></label>
-            <label className="block text-sm font-semibold">Total Seedlings Planted *<input className="input mt-1 min-h-11" type="number" min="0" step="1" value={seedlings} onChange={e => setSeedlings(e.target.value)} /></label>
+          </div> : <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold">Mangrove Species Planted *</span>
+              <button
+                type="button"
+                onClick={() => setSpeciesRows(rows => [...rows, { mangrove_species_id: '', seedlings_planted: '0' }])}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-800 bg-primary-50 hover:bg-primary-100 border border-primary-200 rounded-lg px-2.5 py-1.5 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Another Species
+              </button>
+            </div>
+            <div className="space-y-2.5">
+              {speciesRows.map((row, idx) => (
+                <div key={idx} className="grid grid-cols-1 sm:grid-cols-[1fr_160px_auto] gap-2.5 items-end p-3 rounded-xl bg-gray-50/80 border border-gray-200/80">
+                  <label className="block text-xs font-semibold text-gray-600">
+                    Species #{idx + 1} *
+                    <select
+                      className="input mt-1 bg-white"
+                      value={row.mangrove_species_id}
+                      onChange={e => setSpeciesRows(rows => rows.map((r, i) => i === idx ? { ...r, mangrove_species_id: e.target.value } : r))}
+                    >
+                      <option value="">Select species</option>
+                      {species.map(item => (
+                        <option
+                          key={item.id}
+                          value={item.id}
+                          disabled={speciesRows.some((other, oi) => oi !== idx && other.mangrove_species_id === String(item.id))}
+                        >
+                          {item.local_name || item.scientific_name} ({item.scientific_name})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold text-gray-600">
+                    Seedlings Planted *
+                    <input
+                      className="input mt-1 min-h-11 bg-white"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={row.seedlings_planted}
+                      onChange={e => setSpeciesRows(rows => rows.map((r, i) => i === idx ? { ...r, seedlings_planted: e.target.value } : r))}
+                    />
+                  </label>
+                  {speciesRows.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setSpeciesRows(rows => rows.filter((_, i) => i !== idx))}
+                      aria-label={`Remove species row ${idx + 1}`}
+                      className="h-11 px-3 rounded-xl border border-red-200 bg-white text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500">
+              Total Seedlings Planted across {speciesRows.length} species: <strong className="text-gray-800">{totalCustomPlantings.toLocaleString()}</strong>
+            </p>
           </div>}
           <label className="block text-sm font-semibold">Volunteers / Participants Present *<input className="input mt-1 min-h-11" type="number" min="0" step="1" value={volunteers} onChange={e => setVolunteers(e.target.value)} /></label>
 
