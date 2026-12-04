@@ -24,8 +24,15 @@ class PublicStatsController extends Controller
     {
         $sites = RestorationSite::count();
 
-        // Species monitored across Gloria restoration sites (confirmed field count).
-        $speciesMonitored = 16;
+        // Species monitored across active Gloria restoration sites (distinct documented species).
+        $speciesMonitored = (int) DB::table('restoration_site_species as rss')
+            ->join('restoration_sites as rs', 'rs.id', '=', 'rss.restoration_site_id')
+            ->whereNull('rs.deleted_at')
+            ->distinct()
+            ->count('rss.mangrove_species_id');
+        if ($speciesMonitored === 0) {
+            $speciesMonitored = \App\Models\MangroveSpecies::where('is_active', true)->count();
+        }
 
         // Trees planted: reconciled across seedling inventory, field plantation records, and project tallies.
         $treesPlanted = $analytics->totalPlantedTrees();

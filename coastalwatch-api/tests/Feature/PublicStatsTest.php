@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\MangroveSpecies;
 use App\Models\PlantationRecord;
 use App\Models\RestorationSite;
 use App\Models\SeedlingInventory;
@@ -50,7 +51,13 @@ test('public stats returns live trees_planted count matching per-site analytics 
         'longitude' => 121.49,
     ]);
 
+    $species1 = MangroveSpecies::create(['scientific_name' => 'Rhizophora apiculata', 'local_name' => 'Bakhaw Lalake', 'is_active' => true]);
+    $species2 = MangroveSpecies::create(['scientific_name' => 'Avicennia marina', 'local_name' => 'Bungalon', 'is_active' => true]);
+    $siteA->speciesList()->sync([$species1->id, $species2->id]);
+    $siteB->speciesList()->sync([$species2->id]);
+
     $this->getJson('/api/public/stats')
         ->assertOk()
-        ->assertJsonPath('trees_planted', 548);
+        ->assertJsonPath('trees_planted', 548)
+        ->assertJsonPath('species_monitored', 2);
 });
