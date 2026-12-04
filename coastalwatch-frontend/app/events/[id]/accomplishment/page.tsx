@@ -190,7 +190,13 @@ export default function EventAccomplishmentPage() {
       await api.post(`/events/${event.id}/accomplishments`, body, { headers: { 'Content-Type': 'multipart/form-data' } })
       toast.success('Day 0 accomplishment report submitted.')
       router.replace('/events')
-    } catch (err: any) { toast.error(err?.response?.data?.message ?? 'Could not submit the report.') }
+    } catch (err: any) {
+      const errors = err?.response?.data?.errors
+      const firstError = errors && typeof errors === 'object'
+        ? Object.values(errors).flat().find((v): v is string => typeof v === 'string' && v.length > 0)
+        : undefined
+      toast.error(firstError ?? err?.response?.data?.message ?? 'Could not submit the report.')
+    }
     finally { setSubmitting(false) }
   }
 
