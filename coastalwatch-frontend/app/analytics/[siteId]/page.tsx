@@ -394,19 +394,6 @@ export default function SiteAnalyticsPage() {
             subtitle="Every figure is traceable to the monitoring methodology in force when it was computed"
           >
             <div className="space-y-4">
-              {!sr.is_official && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
-                  <span className="inline-flex items-center gap-1 font-bold shrink-0">
-                    <AlertTriangle className="w-3.5 h-3.5" /> Configurable default
-                  </span>
-                  <span>
-                    This uses a configurable default methodology and is <strong>not yet confirmed</strong> as
-                    an official MENRO/DENR figure. Methodology version:{' '}
-                    <code className="font-mono">{sr.methodology_version}</code>
-                  </span>
-                </div>
-              )}
-
               <div className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Formula</p>
                 <p className="text-sm text-gray-700 font-mono">{sr.formula}</p>
