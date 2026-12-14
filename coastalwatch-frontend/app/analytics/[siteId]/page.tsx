@@ -316,10 +316,15 @@ export default function SiteAnalyticsPage() {
 
         {/* ── Charts row — equal-height cards, charts fill a fixed area ─────── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-          <div className="card flex flex-col">
-            <div className="mb-3">
-              <h2 className="section-title">Survival Rate</h2>
-              <p className="text-xs text-gray-400 mt-0.5">{sr.alive_count} alive · {sr.dead_count} dead · {sr.total} total</p>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col hover:shadow-md transition-shadow">
+            <div className="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 className="text-sm font-bold text-gray-900">Survival Rate</h2>
+                <p className="text-xs text-gray-400 mt-0.5">{sr.alive_count.toLocaleString()} alive · {sr.dead_count.toLocaleString()} dead · {sr.total.toLocaleString()} total</p>
+              </div>
+              <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 shrink-0">
+                Cohort Health
+              </span>
             </div>
             <div className="flex-1 min-h-[260px]">
               {sr.total === 0 ? (
@@ -333,10 +338,15 @@ export default function SiteAnalyticsPage() {
             </div>
           </div>
 
-          <div className="card flex flex-col">
-            <div className="mb-3">
-              <h2 className="section-title">Species Distribution</h2>
-              <p className="text-xs text-gray-400 mt-0.5">{analytics.species_distribution?.length ?? 0} species recorded</p>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col hover:shadow-md transition-shadow">
+            <div className="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 className="text-sm font-bold text-gray-900">Species Distribution</h2>
+                <p className="text-xs text-gray-400 mt-0.5">{analytics.species_distribution?.length ?? 0} species recorded</p>
+              </div>
+              <span className="inline-flex items-center rounded-full bg-teal-50 border border-teal-100 px-2.5 py-0.5 text-[10px] font-semibold text-teal-700 shrink-0">
+                Top Species
+              </span>
             </div>
             <div className="flex-1 min-h-[260px]">
               {(analytics.species_distribution?.length ?? 0) === 0 ? (
@@ -350,10 +360,19 @@ export default function SiteAnalyticsPage() {
             </div>
           </div>
 
-          <div className="card flex flex-col">
-            <div className="mb-3">
-              <h2 className="section-title">Growth Trend</h2>
-              <p className="text-xs text-gray-400 mt-0.5">Average height over time</p>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col hover:shadow-md transition-shadow">
+            <div className="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 className="text-sm font-bold text-gray-900">Growth Trend</h2>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  {analytics.monthly_growth_trend?.length === 1
+                    ? `Latest avg: ${analytics.monthly_growth_trend[0].avg_height} cm (1 month logged)`
+                    : 'Average height over time'}
+                </p>
+              </div>
+              <span className="inline-flex items-center rounded-full bg-blue-50 border border-blue-100 px-2.5 py-0.5 text-[10px] font-semibold text-blue-700 shrink-0">
+                Height Progress
+              </span>
             </div>
             <div className="flex-1 min-h-[260px]">
               {(analytics.monthly_growth_trend?.length ?? 0) === 0 ? (
@@ -436,17 +455,22 @@ export default function SiteAnalyticsPage() {
         {/* ── Survival by species ───────────────────────────────────────────── */}
         {(analytics as any).survival_by_species?.length > 0 && (
           <Section title="Survival Rate by Species" subtitle="Most recent monitoring status per tree">
-            <div className="space-y-2">
-              {(analytics as any).survival_by_species.map((sp: any) => (
-                <div key={sp.species_name} className="flex items-center gap-3">
-                  <p className="text-xs italic text-gray-700 w-44 shrink-0 truncate">{sp.species_name}</p>
-                  <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-green-500 rounded-full transition-all duration-500" style={{ width: `${sp.survival_rate}%` }} />
+            <div className="space-y-3">
+              {(analytics as any).survival_by_species.map((sp: any) => {
+                const rate = Number(sp.survival_rate ?? 0)
+                const barCls = rate >= 70 ? 'bg-emerald-500' : rate >= 40 ? 'bg-amber-400' : 'bg-red-500'
+                const txtCls = rate >= 70 ? 'text-emerald-700' : rate >= 40 ? 'text-amber-700' : 'text-red-600'
+                return (
+                  <div key={sp.species_name} className="flex items-center gap-3 rounded-xl bg-gray-50/70 px-3 py-2 border border-gray-100">
+                    <p className="text-xs italic font-medium text-gray-800 w-44 shrink-0 truncate">{sp.species_name}</p>
+                    <div className="flex-1 h-2 bg-gray-200/70 rounded-full overflow-hidden">
+                      <div className={cn('h-full rounded-full transition-all duration-500', barCls)} style={{ width: `${Math.min(rate, 100)}%` }} />
+                    </div>
+                    <span className={cn('text-xs font-bold w-14 text-right tabular-nums', txtCls)}>{sp.survival_rate}%</span>
+                    <span className="text-xs text-gray-500 w-24 text-right tabular-nums">{sp.alive_count}/{sp.total} alive</span>
                   </div>
-                  <span className="text-xs font-bold text-gray-600 w-12 text-right">{sp.survival_rate}%</span>
-                  <span className="text-xs text-gray-400 w-20 text-right">{sp.alive_count}/{sp.total} alive</span>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </Section>
         )}
