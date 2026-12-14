@@ -52,21 +52,24 @@ function initials(name: string): string {
 
 // ─── Stat card ────────────────────────────────────────────────────────────────
 function KpiCard({
-  label, value, sub, icon: Icon, color = 'text-primary-600', bg = 'bg-primary-50',
+  label, value, sub, icon: Icon, color = 'text-primary-600', bg = 'bg-primary-50', accent = 'bg-primary-500',
 }: {
   label: string; value: string | number; sub?: string
-  icon: any; color?: string; bg?: string
+  icon: any; color?: string; bg?: string; accent?: string
 }) {
   return (
-    <div className="stat-card stat-card-glow group transition-all duration-200 hover:-translate-y-0.5">
-      <div className={cn('p-2.5 rounded-xl shrink-0 group-hover:scale-110 transition-transform duration-200', bg)}>
-        <Icon className={cn('w-5 h-5', color)} />
+    <div className="relative overflow-hidden bg-white rounded-2xl border border-gray-100 shadow-sm p-4 group transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+      <div className={cn('absolute inset-x-0 top-0 h-1', accent)} />
+      <div className="flex items-start justify-between gap-2 mt-1">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide truncate">{label}</p>
+          <p className="text-2xl font-extrabold text-gray-900 tabular-nums mt-1.5">{value}</p>
+        </div>
+        <div className={cn('p-2.5 rounded-xl shrink-0 group-hover:scale-105 transition-transform duration-200', bg)}>
+          <Icon className={cn('w-4 h-4', color)} />
+        </div>
       </div>
-      <div className="min-w-0">
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">{label}</p>
-        <p className="text-2xl font-bold text-gray-900 tabular-nums mt-0.5">{value}</p>
-        {sub && <p className="text-xs text-gray-400 mt-0.5">{sub}</p>}
-      </div>
+      {sub && <p className="text-[11px] text-gray-400 mt-2 truncate">{sub}</p>}
     </div>
   )
 }
@@ -74,9 +77,9 @@ function KpiCard({
 // ─── Section wrapper ──────────────────────────────────────────────────────────
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div className="card">
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
       <div className="mb-4">
-        <h2 className="section-title">{title}</h2>
+        <h2 className="text-sm font-bold text-gray-900">{title}</h2>
         {subtitle && <p className="text-xs text-gray-400 mt-0.5">{subtitle}</p>}
       </div>
       {children}
@@ -269,8 +272,9 @@ export default function SiteAnalyticsPage() {
             value={sr.survival_rate == null ? '—' : `${sr.survival_rate}%`}
             sub={sr.total === 0 ? 'No planting records' : `${sr.alive_count} alive / ${sr.total} total`}
             icon={TrendingUp}
-            color={sr.survival_rate == null ? 'text-gray-400' : 'text-green-600'}
-            bg={sr.survival_rate == null ? 'bg-gray-50' : 'bg-green-50'}
+            color={sr.survival_rate == null ? 'text-gray-400' : 'text-emerald-600'}
+            bg={sr.survival_rate == null ? 'bg-gray-50' : 'bg-emerald-50'}
+            accent={sr.survival_rate == null ? 'bg-gray-300' : 'bg-emerald-500'}
           />
           <KpiCard
             label="Mortality Rate"
@@ -279,6 +283,7 @@ export default function SiteAnalyticsPage() {
             icon={AlertTriangle}
             color={sr.mortality_rate == null ? 'text-gray-400' : 'text-amber-600'}
             bg={sr.mortality_rate == null ? 'bg-gray-50' : 'bg-amber-50'}
+            accent={sr.mortality_rate == null ? 'bg-gray-300' : 'bg-amber-500'}
           />
           <KpiCard
             label="Total Planted"
@@ -287,6 +292,7 @@ export default function SiteAnalyticsPage() {
             icon={TreePine}
             color="text-primary-600"
             bg="bg-primary-50"
+            accent="bg-primary-500"
           />
           <KpiCard
             label="Alive"
@@ -295,6 +301,7 @@ export default function SiteAnalyticsPage() {
             icon={CheckCircle}
             color="text-teal-600"
             bg="bg-teal-50"
+            accent="bg-teal-500"
           />
           <KpiCard
             label="Dead"
@@ -303,6 +310,7 @@ export default function SiteAnalyticsPage() {
             icon={XCircle}
             color="text-red-500"
             bg="bg-red-50"
+            accent="bg-red-500"
           />
         </div>
 
