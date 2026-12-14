@@ -29,12 +29,12 @@ const centerOutcomePlugin = {
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = '800 20px Inter, system-ui, sans-serif'
+    ctx.font = '800 22px Inter, system-ui, sans-serif'
     ctx.fillStyle = '#0f172a'
     ctx.fillText(rate, cx, cy - 6)
-    ctx.font = '600 10px Inter, system-ui, sans-serif'
+    ctx.font = '600 11px Inter, system-ui, sans-serif'
     ctx.fillStyle = '#64748b'
-    ctx.fillText('SURVIVAL', cx, cy + 12)
+    ctx.fillText('Overall', cx, cy + 14)
     ctx.restore()
   },
 }

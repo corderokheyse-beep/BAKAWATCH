@@ -244,72 +244,52 @@ export default function AnalyticsIndexPage() {
         />
 
         {/* ── Summary cards ──────────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 stagger">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 stagger">
           {[
             {
               label: 'Total Sites',
               value: sites.length,
               icon: BarChart2,
-              color: 'text-blue-600',
-              bg: 'bg-blue-50',
-              accentBar: 'bg-blue-500',
               tip: 'All registered restoration sites',
-              sub: 'Registered coastal zones',
+              sub: 'Registered',
             },
             {
               label: 'Trees Planted',
               value: totalTrees.toLocaleString(),
               icon: TreePine,
-              color: 'text-green-600',
-              bg: 'bg-green-50',
-              accentBar: 'bg-green-500',
               tip: 'Total plantation records across all sites',
-              sub: 'Combined site plantings',
+              sub: 'Planted',
             },
             {
               label: 'Avg. Survival',
               value: avgSurvival != null ? `${avgSurvival}%` : '—',
               icon: TrendingUp,
-              color: avgSurvival == null ? 'text-gray-400' : avgSurvival >= 70 ? 'text-emerald-600' : avgSurvival >= 40 ? 'text-amber-600' : 'text-red-600',
-              bg: avgSurvival == null ? 'bg-gray-50' : avgSurvival >= 70 ? 'bg-emerald-50' : avgSurvival >= 40 ? 'bg-amber-50' : 'bg-red-50',
-              accentBar: avgSurvival == null ? 'bg-gray-300' : avgSurvival >= 70 ? 'bg-emerald-500' : avgSurvival >= 40 ? 'bg-amber-400' : 'bg-red-500',
               tip: 'Trees still alive out of those planted, averaged across all sites',
-              sub: `${sitesWithRate.length} monitored site${sitesWithRate.length !== 1 ? 's' : ''}`,
-              progress: avgSurvival,
+              sub: `${sitesWithRate.length} monitored`,
             },
             {
               label: 'Total Area',
               value: `${totalHa.toFixed(1)} ha`,
               icon: Leaf,
-              color: 'text-teal-600',
-              bg: 'bg-teal-50',
-              accentBar: 'bg-teal-500',
               tip: 'Combined hectares of all restoration sites',
-              sub: 'Protected mangrove area',
+              sub: 'Protected',
             },
-          ].map(({ label, value, icon: Icon, color, bg, accentBar, tip, sub, progress }) => (
-            <div key={label} className="relative overflow-hidden bg-white rounded-2xl border border-gray-100 shadow-sm p-4 reveal hover:shadow-md transition-shadow" title={tip}>
-              <div className={cn('absolute inset-x-0 top-0 h-1', accentBar)} />
-              <div className="flex items-start justify-between gap-2 mt-1">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">{label}</p>
-                  <p className={cn('text-2xl font-extrabold tabular-nums mt-1.5', color)}>{value}</p>
+          ].map(({ label, value, icon: Icon, tip, sub }) => (
+            <div key={label} className="relative overflow-hidden bg-gradient-to-br from-white via-white to-emerald-50/40 rounded-2xl border border-emerald-100/90 shadow-sm p-4 reveal hover:shadow-md transition-shadow" title={tip}>
+              <div className="flex items-center gap-3.5">
+                <div className="w-11 h-11 rounded-full bg-emerald-100/80 border border-emerald-200/70 flex items-center justify-center shrink-0">
+                  <Icon className="w-5 h-5 text-[#165336]" />
                 </div>
-                <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', bg)}>
-                  <Icon className={cn('w-5 h-5', color)} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-medium text-gray-500 truncate">{label}</p>
+                  <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
+                    <p className="text-2xl font-extrabold text-gray-900 tabular-nums leading-tight">{value}</p>
+                    <span className="text-[11px] font-semibold text-emerald-700 truncate">{sub}</span>
+                  </div>
                 </div>
               </div>
-              {progress != null && (
-                <div className="mt-2.5 h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
-                  <div
-                    className={cn('h-full rounded-full transition-all duration-700', accentBar)}
-                    style={{ width: `${Math.min(Math.max(progress, 0), 100)}%` }}
-                  />
-                </div>
-              )}
-              <p className="text-[11px] text-gray-400 mt-2">{sub}</p>
               {needsAttention > 0 && label === 'Avg. Survival' && (
-                <p className="text-[10px] text-red-600 mt-1 flex items-center gap-1 font-medium">
+                <p className="text-[10px] text-red-600 mt-2 flex items-center gap-1 font-medium">
                   <AlertCircle className="w-3 h-3" /> {needsAttention} site{needsAttention !== 1 ? 's' : ''} need attention
                 </p>
               )}
@@ -320,53 +300,59 @@ export default function AnalyticsIndexPage() {
         {/* ── Visual Site Comparison Charts ──────────────────────────────────── */}
         {sites.length > 0 && (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <div className="flex items-start justify-between gap-2 mb-4">
-                <div>
-                  <h2 className="text-sm font-bold text-gray-900">Trees Planted by Site</h2>
-                  <p className="text-xs text-gray-400 mt-0.5">Reconciled seedling &amp; plantation counts across active sites</p>
+            <div className="bg-white rounded-2xl border border-emerald-100/80 shadow-sm overflow-hidden hover:shadow-md transition-shadow">
+              <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#144d32] to-[#1c6442] px-4 py-3 text-white">
+                <div className="flex items-center gap-2 min-w-0">
+                  <BarChart2 className="w-4 h-4 text-emerald-200 shrink-0" />
+                  <h2 className="text-sm font-bold truncate">Trees Planted by Site</h2>
                 </div>
-                <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white shrink-0">
                   {totalTrees.toLocaleString()} total
                 </span>
               </div>
-              <div className="h-60">
-                <DashboardBarChart
-                  labels={sites.map(s => s.name)}
-                  data={sites.map(s => Number(s.plantation_count ?? 0))}
-                  label="Trees planted"
-                  horizontal
-                  variant="emerald"
-                />
+              <div className="p-5">
+                <p className="text-xs text-gray-400 mb-3">Reconciled seedling &amp; plantation counts across active sites</p>
+                <div className="h-60">
+                  <DashboardBarChart
+                    labels={sites.map(s => s.name)}
+                    data={sites.map(s => Number(s.plantation_count ?? 0))}
+                    label="Trees planted"
+                    horizontal
+                    variant="emerald"
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <div className="flex items-start justify-between gap-2 mb-4">
-                <div>
-                  <h2 className="text-sm font-bold text-gray-900">Survival Rate by Site</h2>
-                  <p className="text-xs text-gray-400 mt-0.5">Latest recorded survival percentage for monitored sites</p>
+            <div className="bg-white rounded-2xl border border-emerald-100/80 shadow-sm overflow-hidden hover:shadow-md transition-shadow">
+              <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#144d32] to-[#1c6442] px-4 py-3 text-white">
+                <div className="flex items-center gap-2 min-w-0">
+                  <TrendingUp className="w-4 h-4 text-emerald-200 shrink-0" />
+                  <h2 className="text-sm font-bold truncate">Survival Rate by Site</h2>
                 </div>
-                <span className="inline-flex items-center rounded-full bg-teal-50 border border-teal-100 px-2.5 py-0.5 text-[10px] font-semibold text-teal-700">
+                <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white shrink-0">
                   {sitesWithRate.length} monitored
                 </span>
               </div>
-              <div className="h-60">
-                {sitesWithRate.length > 0 ? (
-                  <DashboardBarChart
-                    labels={sitesWithRate.map(s => s.name)}
-                    data={sitesWithRate.map(s => Number(s.survival_rate ?? 0))}
-                    label="Survival rate"
-                    horizontal
-                    variant="teal"
-                    unitSuffix="%"
-                  />
-                ) : (
-                  <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-2 text-center">
-                    <TrendingUp className="w-7 h-7 opacity-30" />
-                    <p className="text-sm">No survival monitoring data recorded yet</p>
-                  </div>
-                )}
+              <div className="p-5">
+                <p className="text-xs text-gray-400 mb-3">Latest recorded survival percentage for monitored sites</p>
+                <div className="h-60">
+                  {sitesWithRate.length > 0 ? (
+                    <DashboardBarChart
+                      labels={sitesWithRate.map(s => s.name)}
+                      data={sitesWithRate.map(s => Number(s.survival_rate ?? 0))}
+                      label="Survival rate"
+                      horizontal
+                      variant="teal"
+                      unitSuffix="%"
+                    />
+                  ) : (
+                    <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-2 text-center">
+                      <TrendingUp className="w-7 h-7 opacity-30" />
+                      <p className="text-sm">No survival monitoring data recorded yet</p>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>

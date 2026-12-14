@@ -52,24 +52,23 @@ function initials(name: string): string {
 
 // ─── Stat card ────────────────────────────────────────────────────────────────
 function KpiCard({
-  label, value, sub, icon: Icon, color = 'text-primary-600', bg = 'bg-primary-50', accent = 'bg-primary-500',
+  label, value, sub, icon: Icon,
 }: {
   label: string; value: string | number; sub?: string
   icon: any; color?: string; bg?: string; accent?: string
 }) {
   return (
-    <div className="relative overflow-hidden bg-white rounded-2xl border border-gray-100 shadow-sm p-4 group transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-      <div className={cn('absolute inset-x-0 top-0 h-1', accent)} />
-      <div className="flex items-start justify-between gap-2 mt-1">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide truncate">{label}</p>
-          <p className="text-2xl font-extrabold text-gray-900 tabular-nums mt-1.5">{value}</p>
+    <div className="relative overflow-hidden bg-gradient-to-br from-white via-white to-emerald-50/40 rounded-2xl border border-emerald-100/90 shadow-sm p-4 group transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+      <div className="flex items-center gap-3.5">
+        <div className="w-11 h-11 rounded-full bg-emerald-100/80 border border-emerald-200/70 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+          <Icon className="w-5 h-5 text-[#165336]" />
         </div>
-        <div className={cn('p-2.5 rounded-xl shrink-0 group-hover:scale-105 transition-transform duration-200', bg)}>
-          <Icon className={cn('w-4 h-4', color)} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-medium text-gray-500 truncate">{label}</p>
+          <p className="text-2xl font-extrabold text-gray-900 tabular-nums leading-tight mt-0.5">{value}</p>
+          {sub && <p className="text-[11px] font-semibold text-emerald-700 truncate mt-0.5">{sub}</p>}
         </div>
       </div>
-      {sub && <p className="text-[11px] text-gray-400 mt-2 truncate">{sub}</p>}
     </div>
   )
 }
@@ -77,12 +76,17 @@ function KpiCard({
 // ─── Section wrapper ──────────────────────────────────────────────────────────
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-      <div className="mb-4">
-        <h2 className="text-sm font-bold text-gray-900">{title}</h2>
-        {subtitle && <p className="text-xs text-gray-400 mt-0.5">{subtitle}</p>}
+    <div className="bg-white rounded-2xl border border-emerald-100/80 shadow-sm overflow-hidden">
+      <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#144d32] to-[#1c6442] px-4 py-3 text-white">
+        <div className="flex items-center gap-2 min-w-0">
+          <BarChart2 className="w-4 h-4 text-emerald-200 shrink-0" />
+          <h2 className="text-sm font-bold truncate">{title}</h2>
+        </div>
       </div>
-      {children}
+      <div className="p-5">
+        {subtitle && <p className="text-xs text-gray-400 mb-4">{subtitle}</p>}
+        {children}
+      </div>
     </div>
   )
 }
@@ -316,73 +320,82 @@ export default function SiteAnalyticsPage() {
 
         {/* ── Charts row — equal-height cards, charts fill a fixed area ─────── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col hover:shadow-md transition-shadow">
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <div>
-                <h2 className="text-sm font-bold text-gray-900">Survival Rate</h2>
-                <p className="text-xs text-gray-400 mt-0.5">{sr.alive_count.toLocaleString()} alive · {sr.dead_count.toLocaleString()} dead · {sr.total.toLocaleString()} total</p>
+          <div className="bg-white rounded-2xl border border-emerald-100/80 shadow-sm overflow-hidden flex flex-col hover:shadow-md transition-shadow">
+            <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#144d32] to-[#1c6442] px-4 py-3 text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <Activity className="w-4 h-4 text-emerald-200 shrink-0" />
+                <h2 className="text-sm font-bold truncate">Survival Rate</h2>
               </div>
-              <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 shrink-0">
+              <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-white shrink-0">
                 Cohort Health
               </span>
             </div>
-            <div className="flex-1 min-h-[260px]">
-              {sr.total === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-2">
-                  <Activity className="w-8 h-8 opacity-30" />
-                  <p className="text-sm">No monitoring data yet</p>
-                </div>
-              ) : (
-                <SurvivalChart data={sr} />
-              )}
+            <div className="p-5 flex-1 flex flex-col">
+              <p className="text-xs text-gray-400 mb-3">{sr.alive_count.toLocaleString()} alive · {sr.dead_count.toLocaleString()} dead · {sr.total.toLocaleString()} total</p>
+              <div className="flex-1 min-h-[260px]">
+                {sr.total === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-2">
+                    <Activity className="w-8 h-8 opacity-30" />
+                    <p className="text-sm">No monitoring data yet</p>
+                  </div>
+                ) : (
+                  <SurvivalChart data={sr} />
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col hover:shadow-md transition-shadow">
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <div>
-                <h2 className="text-sm font-bold text-gray-900">Species Distribution</h2>
-                <p className="text-xs text-gray-400 mt-0.5">{analytics.species_distribution?.length ?? 0} species recorded</p>
+          <div className="bg-white rounded-2xl border border-emerald-100/80 shadow-sm overflow-hidden flex flex-col hover:shadow-md transition-shadow">
+            <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#144d32] to-[#1c6442] px-4 py-3 text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <BarChart2 className="w-4 h-4 text-emerald-200 shrink-0" />
+                <h2 className="text-sm font-bold truncate">Species Distribution</h2>
               </div>
-              <span className="inline-flex items-center rounded-full bg-teal-50 border border-teal-100 px-2.5 py-0.5 text-[10px] font-semibold text-teal-700 shrink-0">
-                Top Species
+              <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-white shrink-0">
+                {analytics.species_distribution?.length ?? 0} species
               </span>
             </div>
-            <div className="flex-1 min-h-[260px]">
-              {(analytics.species_distribution?.length ?? 0) === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-2">
-                  <TreePine className="w-8 h-8 opacity-30" />
-                  <p className="text-sm">No species data yet</p>
-                </div>
-              ) : (
-                <SpeciesChart data={analytics.species_distribution} />
-              )}
+            <div className="p-5 flex-1 flex flex-col">
+              <p className="text-xs text-gray-400 mb-3">Share of recorded seedlings across species</p>
+              <div className="flex-1 min-h-[260px]">
+                {(analytics.species_distribution?.length ?? 0) === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-2">
+                    <TreePine className="w-8 h-8 opacity-30" />
+                    <p className="text-sm">No species data yet</p>
+                  </div>
+                ) : (
+                  <SpeciesChart data={analytics.species_distribution} />
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col hover:shadow-md transition-shadow">
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <div>
-                <h2 className="text-sm font-bold text-gray-900">Growth Trend</h2>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  {analytics.monthly_growth_trend?.length === 1
-                    ? `Latest avg: ${analytics.monthly_growth_trend[0].avg_height} cm (1 month logged)`
-                    : 'Average height over time'}
-                </p>
+          <div className="bg-white rounded-2xl border border-emerald-100/80 shadow-sm overflow-hidden flex flex-col hover:shadow-md transition-shadow">
+            <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#144d32] to-[#1c6442] px-4 py-3 text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <TrendingUp className="w-4 h-4 text-emerald-200 shrink-0" />
+                <h2 className="text-sm font-bold truncate">Growth Trend</h2>
               </div>
-              <span className="inline-flex items-center rounded-full bg-blue-50 border border-blue-100 px-2.5 py-0.5 text-[10px] font-semibold text-blue-700 shrink-0">
+              <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-white shrink-0">
                 Height Progress
               </span>
             </div>
-            <div className="flex-1 min-h-[260px]">
-              {(analytics.monthly_growth_trend?.length ?? 0) === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-2">
-                  <TrendingUp className="w-8 h-8 opacity-30" />
-                  <p className="text-sm">No growth data yet</p>
-                </div>
-              ) : (
-                <GrowthTrendChart data={analytics.monthly_growth_trend} />
-              )}
+            <div className="p-5 flex-1 flex flex-col">
+              <p className="text-xs text-gray-400 mb-3">
+                {analytics.monthly_growth_trend?.length === 1
+                  ? `Latest avg: ${analytics.monthly_growth_trend[0].avg_height} cm (1 month logged)`
+                  : 'Average height over time'}
+              </p>
+              <div className="flex-1 min-h-[260px]">
+                {(analytics.monthly_growth_trend?.length ?? 0) === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-2">
+                    <TrendingUp className="w-8 h-8 opacity-30" />
+                    <p className="text-sm">No growth data yet</p>
+                  </div>
+                ) : (
+                  <GrowthTrendChart data={analytics.monthly_growth_trend} />
+                )}
+              </div>
             </div>
           </div>
         </div>

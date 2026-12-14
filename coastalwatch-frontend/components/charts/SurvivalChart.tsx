@@ -24,12 +24,12 @@ const centerTextPlugin = {
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = '800 22px Inter, system-ui, sans-serif'
+    ctx.font = '800 24px Inter, system-ui, sans-serif'
     ctx.fillStyle = '#0f172a'
     ctx.fillText(rate == null ? '—' : `${rate}%`, cx, cy - 6)
-    ctx.font = '600 10px Inter, system-ui, sans-serif'
+    ctx.font = '600 11px Inter, system-ui, sans-serif'
     ctx.fillStyle = '#64748b'
-    ctx.fillText('SURVIVAL', cx, cy + 13)
+    ctx.fillText('Overall', cx, cy + 14)
     ctx.restore()
   },
 }
@@ -65,7 +65,7 @@ export default function SurvivalChart({ data }: Props) {
                 pointStyle: 'circle',
                 boxWidth: 8,
                 padding: 16,
-                font: { size: 12, weight: 500 },
+                font: { size: 12, weight: 600 },
                 color: '#334155',
               },
             },

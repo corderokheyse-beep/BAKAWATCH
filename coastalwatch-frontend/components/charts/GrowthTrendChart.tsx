@@ -19,6 +19,50 @@ function formatMonthLabel(ym: string): string {
   return parsed.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
 }
 
+const latestCalloutPlugin = {
+  id: 'latestGrowthCallout',
+  afterDatasetsDraw(chart: any) {
+    const { ctx, chartArea } = chart
+    const meta = chart.getDatasetMeta(0)
+    if (!meta?.data?.length || !chartArea) return
+    const lastIdx = meta.data.length - 1
+    const pt = meta.data[lastIdx]
+    const rawVal = chart.data.datasets[0]?.data?.[lastIdx]
+    if (!pt || rawVal == null) return
+
+    const label = `${rawVal} cm`
+    ctx.save()
+    ctx.font = '700 11px Inter, system-ui, sans-serif'
+    const textW = ctx.measureText(label).width
+    const padX = 9
+    const boxW = textW + padX * 2
+    const boxH = 22
+    const cx = Math.min(Math.max(pt.x, chartArea.left + boxW / 2 + 2), chartArea.right - boxW / 2 - 2)
+    const boxX = cx - boxW / 2
+    const boxY = Math.max(chartArea.top, pt.y - boxH - 10)
+
+    // Rounded pill
+    ctx.fillStyle = '#144d32'
+    ctx.beginPath()
+    ctx.roundRect(boxX, boxY, boxW, boxH, 7)
+    ctx.fill()
+
+    // Pointer triangle
+    ctx.beginPath()
+    ctx.moveTo(pt.x - 4, boxY + boxH)
+    ctx.lineTo(pt.x + 4, boxY + boxH)
+    ctx.lineTo(pt.x, boxY + boxH + 5)
+    ctx.closePath()
+    ctx.fill()
+
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label, cx, boxY + boxH / 2 + 0.5)
+    ctx.restore()
+  },
+}
+
 export default function GrowthTrendChart({ data }: Props) {
   const maxVal = Math.max(...data.map(d => d.avg_height ?? 0), 0)
   const chartData = {
@@ -26,15 +70,23 @@ export default function GrowthTrendChart({ data }: Props) {
     datasets: [{
       label: 'Avg Height (cm)',
       data: data.map(d => d.avg_height),
-      borderColor: '#0d9488',
-      backgroundColor: 'rgba(13, 148, 136, 0.14)',
+      borderColor: '#16a34a',
+      backgroundColor: (context: any) => {
+        const { chart } = context
+        const { ctx, chartArea } = chart
+        if (!chartArea) return 'rgba(22, 163, 74, 0.14)'
+        const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom)
+        gradient.addColorStop(0, 'rgba(22, 163, 74, 0.25)')
+        gradient.addColorStop(1, 'rgba(22, 163, 74, 0.02)')
+        return gradient
+      },
       borderWidth: 2.5,
       fill: true,
       tension: 0.35,
-      pointBackgroundColor: '#0d9488',
+      pointBackgroundColor: '#16a34a',
       pointBorderColor: '#ffffff',
       pointBorderWidth: 2,
-      pointRadius: data.length <= 2 ? 6 : 4,
+      pointRadius: data.length <= 2 ? 6 : 4.5,
       pointHoverRadius: 7,
     }],
   }
@@ -43,10 +95,11 @@ export default function GrowthTrendChart({ data }: Props) {
     <div className="relative h-full w-full">
       <Line
         data={chartData}
+        plugins={[latestCalloutPlugin]}
         options={{
           responsive: true,
           maintainAspectRatio: false,
-          layout: { padding: { top: 8, right: 8 } },
+          layout: { padding: { top: 28, right: 12 } },
           plugins: {
             legend: { display: false },
             tooltip: {
@@ -66,7 +119,7 @@ export default function GrowthTrendChart({ data }: Props) {
           scales: {
             y: {
               beginAtZero: true,
-              suggestedMax: maxVal > 0 ? Math.ceil(maxVal * 1.15) : 50,
+              suggestedMax: maxVal > 0 ? Math.ceil(maxVal * 1.2) : 50,
               title: { display: true, text: 'Height (cm)', font: { size: 11 }, color: '#64748b' },
               ticks: { font: { size: 11 }, color: '#64748b' },
               grid: { color: '#eef2f1' },

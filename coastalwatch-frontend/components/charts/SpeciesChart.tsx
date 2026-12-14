@@ -13,39 +13,56 @@ interface Props {
   data: SpeciesDistributionItem[]
 }
 
-const BAR_COLORS = [
-  'rgba(16, 185, 129, 0.88)',
-  'rgba(13, 148, 136, 0.88)',
-  'rgba(22, 163, 74, 0.85)',
-  'rgba(5, 150, 105, 0.85)',
-  'rgba(20, 184, 166, 0.85)',
-  'rgba(52, 211, 153, 0.88)',
-  'rgba(45, 212, 191, 0.85)',
-]
+const barValueLabelPlugin = {
+  id: 'speciesBarValueLabel',
+  afterDatasetsDraw(chart: any) {
+    const { ctx } = chart
+    const meta = chart.getDatasetMeta(0)
+    const percentages: number[] = chart.data.datasets[0]?._percentages ?? []
+    if (!meta?.data?.length) return
+    ctx.save()
+    ctx.font = '700 11px Inter, system-ui, sans-serif'
+    ctx.fillStyle = '#1e293b'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    meta.data.forEach((bar: any, idx: number) => {
+      const pct = percentages[idx]
+      if (pct == null) return
+      ctx.fillText(`${pct}%`, bar.x + 6, bar.y)
+    })
+    ctx.restore()
+  },
+}
 
 export default function SpeciesChart({ data }: Props) {
-  const sorted = [...data].sort((a, b) => b.count - a.count).slice(0, 8)
+  const sorted = [...data].sort((a, b) => b.count - a.count).slice(0, 7)
+  const maxPct = Math.max(...sorted.map(d => Number(d.percentage ?? 0)), 10)
   const chartData = {
     labels: sorted.map(d => d.species_name),
     datasets: [{
-      label: 'Count',
-      data: sorted.map(d => d.count),
-      backgroundColor: sorted.map((_, idx) => BAR_COLORS[idx % BAR_COLORS.length]),
+      label: 'Share (%)',
+      data: sorted.map(d => Number(d.percentage ?? 0)),
+      backgroundColor: sorted.map((_, idx) =>
+        idx < 3 ? '#16a34a' : idx < 5 ? '#22c55e' : '#4ade80'
+      ),
+      hoverBackgroundColor: '#15803d',
       borderRadius: 6,
       borderSkipped: false,
       maxBarThickness: 22,
-    }],
+      _percentages: sorted.map(d => Number(d.percentage ?? 0)),
+    } as any],
   }
 
   return (
     <div className="relative h-full w-full">
       <Bar
         data={chartData}
+        plugins={[barValueLabelPlugin]}
         options={{
           responsive: true,
           maintainAspectRatio: false,
           indexAxis: 'y',
-          layout: { padding: { top: 4, right: 8 } },
+          layout: { padding: { top: 4, right: 42 } },
           plugins: {
             legend: { display: false },
             tooltip: {
@@ -56,9 +73,9 @@ export default function SpeciesChart({ data }: Props) {
               cornerRadius: 10,
               displayColors: false,
               callbacks: {
-                afterLabel: (ctx) => {
+                label: (ctx) => {
                   const item = sorted[ctx.dataIndex]
-                  return `${item?.percentage ?? 0}% of total`
+                  return `${item?.count?.toLocaleString() ?? 0} trees (${item?.percentage ?? 0}%)`
                 },
               },
             },
@@ -66,7 +83,12 @@ export default function SpeciesChart({ data }: Props) {
           scales: {
             x: {
               beginAtZero: true,
-              ticks: { precision: 0, font: { size: 11 }, color: '#64748b' },
+              suggestedMax: Math.min(100, Math.ceil((maxPct + 8) / 10) * 10),
+              ticks: {
+                font: { size: 11 },
+                color: '#64748b',
+                callback: v => `${v}%`,
+              },
               grid: { color: '#eef2f1' },
               border: { display: false },
             },
